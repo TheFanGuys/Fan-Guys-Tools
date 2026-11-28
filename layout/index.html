@@ -5,6 +5,7 @@
 <script src="../shared/store.js"></script>
 <script src="../shared/fgt.js" data-tool="layout"></script>
 <script src="../shared/jspdf.js"></script>
+<script src="print-import.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fan Layout</title>
@@ -190,6 +191,7 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
   <div class="job" id="jobTap"><span class="lbl">Job site</span><span class="name" id="jobName">Untitled job</span></div>
   <button class="iconbtn" id="undoBtn" disabled>↶</button>
   <button class="iconbtn" id="redoBtn" disabled>↷</button>
+  <button class="iconbtn" id="view3dBtn" aria-label="3D view">3D</button>
   <button class="iconbtn" id="menuBtn">•••</button>
 </div>
 
@@ -220,6 +222,7 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
 </div>
 
 <input type="file" id="photoInput" accept="image/*,application/pdf,.pdf" style="display:none">
+<input type="file" id="printInput" accept="application/pdf,.pdf,image/*" style="display:none">
 <input type="file" id="restoreInput" accept="application/json,.json" style="display:none">
 <input type="file" id="jobImportInput" accept="application/json,.json,.lpjob" style="display:none">
 
@@ -305,7 +308,9 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
   <div class="row"><button class="btn" id="mJobSend">Send job + photos</button><button class="btn" id="mJobImport">Import job</button></div>
   <div class="row"><button class="btn" id="mPdf">PDF / print</button><button class="btn" id="mCsv">Schedule (CSV)</button></div>
   <div class="mhead">This job</div>
-  <div class="field"><button class="btn primary" id="mImportPlanImage">Import PDF / photo floor plan</button></div>
+  <div class="field"><button class="btn primary" id="mPrintBuild">Build plan from job print (PDF)…</button></div>
+  <div class="field"><button class="btn" id="mImportPlanImage">Import PDF / photo floor plan (background only)</button></div>
+  <div class="row"><button class="btn" id="mAutoFans">Auto-place fans…</button><button class="btn" id="m3d">3D view</button></div>
   <div class="field"><button class="btn" id="mShell">Building shell / exterior…</button></div>
   <div class="row"><button class="btn" id="mRename">Rename</button><button class="btn" id="mRotate">Rotate plan</button></div>
   <div class="row"><button class="btn" id="mTidy">Remove strays…</button><button class="btn" id="mBrands">Brands</button></div>
@@ -447,6 +452,45 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
   <div class="hint" id="addrStatus" style="min-height:18px;margin-top:12px;color:var(--amber2);font-weight:700;"></div>
 </div>
 
+<!-- Build from job print sheet -->
+<div class="scrim" id="printScrim"></div>
+<div class="sheet" id="printSheet" inert aria-hidden="true">
+  <div class="grab"></div>
+  <h3>From the job print</h3>
+  <p class="hint" id="prFound" style="font-weight:700;color:var(--text)"></p>
+  <div class="field" id="prColorWrap"><label>Fan symbols are this color</label><div class="seg" id="prColor"></div></div>
+  <div class="field"><label id="prRefLabel">Building width, left to right (ft)</label><input class="inp" id="prRefFt" inputmode="decimal"></div>
+  <p class="hint" id="prScaleNote"></p>
+  <div class="field"><label>Fan size (ft)</label><div class="seg" id="prDia"></div></div>
+  <div class="field"><label>Walls from the print</label><div class="seg" id="prWalls"></div></div>
+  <div class="field"><label>This plan</label><div class="seg" id="prMode"></div></div>
+  <p class="hint">Auto-detect reads straight wall lines and colored fan symbols. Check the count against the print, then drag, add or delete anything it missed.</p>
+  <div class="row">
+    <button class="btn" id="prCancel">Cancel</button>
+    <button class="btn primary" id="prGo">Build plan</button>
+  </div>
+</div>
+
+<!-- Auto-place fans sheet -->
+<div class="scrim" id="autoScrim"></div>
+<div class="sheet" id="autoSheet" inert aria-hidden="true">
+  <div class="grab"></div>
+  <h3>Auto-place fans</h3>
+  <p class="hint">Lays out an even grid of new fans inside the building shell. You can drag any fan after. Undo puts it back.</p>
+  <div class="field"><label>Fan size (ft)</label><div class="seg" id="apDia"></div></div>
+  <div class="row">
+    <div class="field"><label>Coverage × fan dia</label><input class="inp" id="apCov" inputmode="decimal" value="4"></div>
+    <div class="field"><label>Rows × per row</label><div style="display:flex;gap:6px"><input class="inp" id="apRows" inputmode="numeric" placeholder="auto"><input class="inp" id="apCols" inputmode="numeric" placeholder="auto"></div></div>
+  </div>
+  <div class="field"><label>Fans already marked New</label><div class="seg" id="apReplace"></div></div>
+  <p class="hint" id="apPreview" style="font-weight:700;color:var(--text)"></p>
+  <p class="hint">Coverage size is your assumption. Uses the shell's outer box — check fans near notches, offices and racking in 3D.</p>
+  <div class="row">
+    <button class="btn" id="apCancel">Cancel</button>
+    <button class="btn primary" id="apGo">Place fans</button>
+  </div>
+</div>
+
 <!-- Racking sheet -->
 <div class="scrim" id="rackScrim"></div>
 <div class="sheet" id="rackSheet">
@@ -555,7 +599,7 @@ let storageOK=(function(){try{FGTStore.setItem("__t","1");FGTStore.removeItem("_
 
 function blankState(){
   return {job:"Untitled job", bg:null, rooms:[], walls:[], fans:[], columns:[], racking:[], devices:[], links:[], taps:[], bayGrid:null,
-          brands:JSON.parse(JSON.stringify(DEFAULT_BRANDS)), nextNum:1};
+          brands:JSON.parse(JSON.stringify(DEFAULT_BRANDS)), nextNum:1, h3d:null};
 }
 function uid(){return Math.random().toString(36).slice(2,9);}
 function clone(o){return JSON.parse(JSON.stringify(o));}
@@ -1894,7 +1938,7 @@ function openSheet(n){
   if(n==='layers'){updateLayersUI();updateViewLabels();}
 }
 function closeSheet(n){document.getElementById(n+'Scrim').classList.remove('show');const el=document.getElementById(n+'Sheet');el.classList.remove('show');el.inert=true;el.setAttribute('aria-hidden','true');}
-["fan","jobs","menu","brand","add","building","addr","cgrid","rack","layers","shell"].forEach(n=>document.getElementById(n+"Scrim").addEventListener("click",()=>closeSheet(n)));
+["fan","jobs","menu","brand","add","building","addr","cgrid","rack","layers","shell","auto","print"].forEach(n=>document.getElementById(n+"Scrim").addEventListener("click",()=>closeSheet(n)));
 let tipsOff=false; try{tipsOff=FGTStore.getItem("lp_tips_off")==="1";}catch(e){}
 function refreshTipsBtn(){const t=document.getElementById("mTips");if(t)t.textContent=tipsOff?"Tips: off":"Tips: on";}
 function showBanner(t){
@@ -2016,13 +2060,13 @@ document.getElementById("photoInput").addEventListener("change",async e=>{
       pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',location.href).href;
       const pdf=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
       let pageNumber=1;
-      if(pdf.numPages>1){const answer=prompt('PDF has '+pdf.numPages+' pages. Which page should be imported?','1');if(answer===null){await pdf.destroy();return;}pageNumber=Number(answer);if(!Number.isInteger(pageNumber)||pageNumber<1||pageNumber>pdf.numPages){await pdf.destroy();uiAlert('Enter a page number from 1 to '+pdf.numPages+'.');return;}}
+      if(pdf.numPages>1){const answer=prompt('PDF has '+pdf.numPages+' pages. Which page should be imported?','1');if(answer===null){await closePdf(pdf);return;}pageNumber=Number(answer);if(!Number.isInteger(pageNumber)||pageNumber<1||pageNumber>pdf.numPages){await closePdf(pdf);uiAlert('Enter a page number from 1 to '+pdf.numPages+'.');return;}}
       const page=await pdf.getPage(pageNumber),vp=page.getViewport({scale:1});
       const scale=Math.min(2,1600/Math.max(vp.width,vp.height));
       const viewport=page.getViewport({scale}),canvas=document.createElement('canvas');
       canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
       await page.render({canvasContext:canvas.getContext('2d'),canvas,viewport}).promise;
-      setPlanBackground(canvas);await pdf.destroy();
+      setPlanBackground(canvas);await closePdf(pdf);
       uiAlert('Imported PDF page '+pageNumber+'. Tap two points on a known dimension to set scale.');
     }else if(file.type.startsWith('image/')){
       const url=URL.createObjectURL(file),im=new Image();
@@ -2112,7 +2156,7 @@ function fitAll(){
 function scheduleSave(){if(!persistenceReady||VIEWONLY)return;const status=document.getElementById('layoutSaveStatus');if(status)status.textContent='Saving…';clearTimeout(saveTimer);saveTimer=setTimeout(saveAll,300);}
 function readStore(){if(!storageOK)return memStore;try{return JSON.parse(FGTStore.getItem(LS_KEY))||{current:null,jobs:{}};}catch(e){return memStore;}}
 function writeStore(o){if(!storageOK){memStore=o;return true;}try{FGTStore.setItem(LS_KEY,JSON.stringify(o));return true;}catch(e){return false;}}
-function snapshot(){return{job:S.job,bg:S.bg,rooms:S.rooms,walls:S.walls,fans:S.fans,columns:S.columns,racking:S.racking,devices:S.devices,links:S.links,taps:S.taps,bayGrid:S.bayGrid,brands:S.brands,nextNum:S.nextNum,view,visibility:layerVisible,viewOptions:{showChains,showDims,showBayGrid,showColOffsets}};}
+function snapshot(){return{job:S.job,bg:S.bg,rooms:S.rooms,walls:S.walls,fans:S.fans,columns:S.columns,racking:S.racking,devices:S.devices,links:S.links,taps:S.taps,bayGrid:S.bayGrid,brands:S.brands,nextNum:S.nextNum,h3d:S.h3d||null,view,visibility:layerVisible,viewOptions:{showChains,showDims,showBayGrid,showColOffsets}};}
 function saveAll(){
   if(VIEWONLY||!persistenceReady)return false;
   clearTimeout(saveTimer);saveTimer=null;
@@ -2129,7 +2173,7 @@ function loadSnap(s){
   layerVisible=Object.assign(Object.fromEntries(Object.keys(LAYER_NAMES).map(k=>[k,true])),s.visibility||{});
   const opts=s.viewOptions||{};showChains=opts.showChains!==false;showDims=opts.showDims!==false;showBayGrid=opts.showBayGrid!==false;showColOffsets=!!opts.showColOffsets;updateViewLabels();updateLayersUI();
   S={job:s.job,bg:s.bg||null,rooms:s.rooms||[],walls:s.walls||[],fans:s.fans||[],columns:s.columns||[],racking:s.racking||[],devices:s.devices||[],links:s.links||[],taps:s.taps||[],bayGrid:s.bayGrid||null,
-     brands:s.brands||JSON.parse(JSON.stringify(DEFAULT_BRANDS)),nextNum:s.nextNum||1};
+     brands:s.brands||JSON.parse(JSON.stringify(DEFAULT_BRANDS)),nextNum:s.nextNum||1,h3d:s.h3d||null};
   view=s.view||{x:innerWidth/2,y:innerHeight/2,scale:1};undoStack=[];redoStack=[];sel=null;refreshUndo();
   document.getElementById("jobName").textContent=S.job;updatePhotoMenu();
   loadBg(()=>render());render();updateScope();refreshFanSwatch();refreshCtx();
@@ -2372,6 +2416,180 @@ function removeStrays(){
 document.getElementById("mBrands").addEventListener("click",()=>{closeSheet("menu");renderBrands();openSheet("brand");});
 document.getElementById("mPhoto").addEventListener("click",()=>{closeSheet("menu");enterBgMode();});
 document.getElementById("mImportPlanImage").addEventListener("click",()=>{closeSheet("menu");document.getElementById("photoInput").click();});
+
+/* ---------- 3D view (layout/3d.html in a full-screen frame) ---------- */
+let v3dFrame=null;
+function open3D(){
+  if(v3dFrame)return;
+  try{saveAll();}catch(e){}
+  const fr=document.createElement("iframe");
+  fr.src="3d.html";fr.title="3D view";
+  fr.style.cssText="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9999;background:#0E1117";
+  document.body.appendChild(fr);v3dFrame=fr;
+}
+function close3D(){if(v3dFrame){v3dFrame.remove();v3dFrame=null;render();}}
+addEventListener("message",e=>{
+  if(!v3dFrame||e.source!==v3dFrame.contentWindow||e.origin!==location.origin||!e.data)return;
+  const t=e.data.type;
+  if(t==="fg3d-ready"){
+    const plan=clone({job:S.job,fans:S.fans,walls:S.walls,columns:S.columns,racking:S.racking,rooms:S.rooms,devices:S.devices,brands:S.brands,h3d:S.h3d||null});
+    v3dFrame.contentWindow.postMessage({type:"fg3d-load",plan},location.origin);
+  }else if(t==="fg3d-heights"&&e.data.h3d){
+    const h=e.data.h3d,ok=["ceil","drop","rack","cov"].every(k=>typeof h[k]==="number"&&isFinite(h[k]));
+    if(ok&&!VIEWONLY){S.h3d={ceil:h.ceil,drop:h.drop,rack:h.rack,cov:h.cov};scheduleSave();}
+  }else if(t==="fg3d-close")close3D();
+});
+document.getElementById("view3dBtn").addEventListener("click",open3D);
+document.getElementById("m3d").addEventListener("click",()=>{closeSheet("menu");open3D();});
+
+/* ---------- Build plan from a job print ---------- */
+async function closePdf(pdf){try{if(pdf.destroy)await pdf.destroy();else if(pdf.loadingTask&&pdf.loadingTask.destroy)await pdf.loadingTask.destroy();else if(pdf.cleanup)await pdf.cleanup();}catch(e){}}
+let PR=null;   // {det, canvas, ftPerPx (from sheet scale or null), scaleLabel, color, dia, walls, mode}
+document.getElementById("mPrintBuild").addEventListener("click",()=>{closeSheet("menu");document.getElementById("printInput").click();});
+document.getElementById("printInput").addEventListener("change",async e=>{
+  const file=e.target.files[0];e.target.value="";if(!file)return;
+  showBanner("Reading the print…");
+  try{
+    let canvas,ftPerPx=null,scaleLabel="";
+    const MAX=3000;
+    if(file.type==="application/pdf"||/\.pdf$/i.test(file.name)){
+      const pdfjs=await import('./vendor/pdf.min.mjs');
+      pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',location.href).href;
+      const pdf=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+      let pageNumber=1;
+      if(pdf.numPages>1){const answer=prompt('PDF has '+pdf.numPages+' pages. Which page has the fan locations?','1');if(answer===null){await closePdf(pdf);hideBanner();return;}pageNumber=Number(answer);if(!Number.isInteger(pageNumber)||pageNumber<1||pageNumber>pdf.numPages){await closePdf(pdf);hideBanner();uiAlert('Enter a page number from 1 to '+pdf.numPages+'.');return;}}
+      const page=await pdf.getPage(pageNumber),vp1=page.getViewport({scale:1});
+      const sc=Math.min(4,MAX/Math.max(vp1.width,vp1.height)),vp=page.getViewport({scale:sc});
+      canvas=document.createElement('canvas');canvas.width=Math.ceil(vp.width);canvas.height=Math.ceil(vp.height);
+      const g=canvas.getContext('2d',{willReadFrequently:true});g.fillStyle="#fff";g.fillRect(0,0,canvas.width,canvas.height);
+      await page.render({canvasContext:g,canvas,viewport:vp}).promise;
+      try{const tc=await page.getTextContent();const found=FGPrint.findScale(tc.items.map(i=>i.str).join(' '));
+        if(found){ftPerPx=found.feetPerInch/72/sc;scaleLabel=found.label+(found.others?' (sheet has more than one scale)':'');}}catch(err){}
+      await closePdf(pdf);
+    }else if(file.type.startsWith('image/')){
+      const url=URL.createObjectURL(file);const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(Error('Could not open the image.'));i.src=url;});
+      URL.revokeObjectURL(url);const k=Math.min(1,MAX/Math.max(im.width,im.height));
+      canvas=document.createElement('canvas');canvas.width=Math.round(im.width*k);canvas.height=Math.round(im.height*k);
+      const g=canvas.getContext('2d',{willReadFrequently:true});g.fillStyle="#fff";g.fillRect(0,0,canvas.width,canvas.height);g.drawImage(im,0,0,canvas.width,canvas.height);
+    }else{hideBanner();uiAlert('Choose a PDF or a picture of the print.');return;}
+    await new Promise(r=>setTimeout(r,30));
+    const det=FGPrint.detect(canvas);
+    hideBanner();
+    PR={det,canvas,ftPerPx,scaleLabel,color:0,dia:24,walls:det.walls.length?"Add walls":"Skip",mode:(S.fans.length||S.walls.length)?"Add to plan":"Add to plan"};
+    openPrintSheet();
+  }catch(err){hideBanner();uiAlert('Could not read the print: '+err.message);}
+});
+function prRef(){   // reference span in print pixels: building box from walls, else outer fans
+  const d=PR.det,fans=(d.colors[PR.color]||{fans:[]}).fans;
+  const V_=d.walls.filter(w=>Math.abs(w.x1-w.x2)<1);
+  if(PR.walls!=="Skip"&&V_.length>1){const xs=V_.map(w=>w.x1);return {px:Math.max(...xs)-Math.min(...xs),what:"Building width, outside wall to outside wall (ft)"};}
+  if(fans.length>1){const xs=fans.map(f=>f.x);const px=Math.max(...xs)-Math.min(...xs);if(px>1)return {px,what:"Left-most fan to right-most fan, center to center (ft)"};}
+  return null;
+}
+function prUpdate(){
+  const d=PR.det,fans=(d.colors[PR.color]||{fans:[]}).fans,ref=prRef();
+  document.getElementById("prFound").textContent=fans.length+" fan symbol"+(fans.length===1?"":"s")+" · "+d.walls.length+" wall line"+(d.walls.length===1?"":"s")+" found";
+  const inp=document.getElementById("prRefFt");
+  document.getElementById("prRefLabel").textContent=ref?ref.what:"No walls or fans found to measure";
+  if(ref&&PR.ftPerPx&&!inp.dataset.touched)inp.value=Math.round(ref.px*PR.ftPerPx);
+  document.getElementById("prScaleNote").textContent=PR.ftPerPx?("Filled in from the sheet scale "+PR.scaleLabel+". If the PDF was printed to fit a smaller page this will be off — check it against a dimension you know."):"No drawing scale found on the sheet. Enter this one measurement and everything else scales from it.";
+  document.getElementById("prGo").disabled=!fans.length&&!(PR.walls!=="Skip"&&d.walls.length);
+}
+function openPrintSheet(){
+  const d=PR.det;
+  document.getElementById("prRefFt").value="";delete document.getElementById("prRefFt").dataset.touched;
+  const wrap=document.getElementById("prColorWrap"),box=document.getElementById("prColor");box.innerHTML="";
+  wrap.style.display=d.colors.length>1?"":"none";
+  d.colors.forEach((c,i)=>{const b=document.createElement("button");b.type="button";
+    b.innerHTML='<span style="display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px;background:'+c.hex+'"></span>'+c.fans.length;
+    b.className=i===PR.color?"on":"";b.setAttribute("aria-pressed",i===PR.color);
+    b.onclick=()=>{PR.color=i;[...box.children].forEach((x,j)=>{x.className=j===i?"on":"";x.setAttribute("aria-pressed",j===i);});prUpdate();};box.appendChild(b);});
+  buildSeg("prDia",["8","10","12","16","20","24"],String(PR.dia),v=>{PR.dia=+v;});
+  buildSeg("prWalls",["Add walls","Skip"],PR.walls,v=>{PR.walls=v;prUpdate();});
+  buildSeg("prMode",["Add to plan","Replace walls & fans"],PR.mode,v=>{PR.mode=v;});
+  prUpdate();openSheet("print");
+  if(!d.colors.length)uiAlert("No colored fan symbols found. If the fans are drawn in black, place them by hand — walls and the print background can still be added.");
+}
+document.getElementById("prRefFt").addEventListener("input",e=>{e.target.dataset.touched="1";});
+document.getElementById("prCancel").addEventListener("click",()=>{closeSheet("print");PR=null;});
+document.getElementById("prGo").addEventListener("click",()=>{
+  if(!PR)return;
+  const d=PR.det,ref=prRef(),feet=parseFloat(document.getElementById("prRefFt").value);
+  if(!ref||!(feet>0)){uiAlert("Enter the measurement in feet so the plan is the right size.");return;}
+  const k=feet/ref.px;                                   // feet per print pixel
+  const fans=(d.colors[PR.color]||{fans:[]}).fans.slice();
+  pushHistory();
+  if(PR.mode==="Replace walls & fans"){S.walls=[];S.fans=[];S.links=[];S.taps=[];S.nextNum=1;}
+  // background: the print itself, scaled to match
+  const bmax=1600,bk=Math.min(1,bmax/Math.max(PR.canvas.width,PR.canvas.height));
+  const bc=document.createElement("canvas");bc.width=Math.round(PR.canvas.width*bk);bc.height=Math.round(PR.canvas.height*bk);
+  bc.getContext("2d").drawImage(PR.canvas,0,0,bc.width,bc.height);
+  S.bg={dataUrl:bc.toDataURL("image/jpeg",.82),w:bc.width,h:bc.height,x:0,y:0,scale:k/bk,rot:0,opacity:.55,locked:true,
+        calibration:{source:"job print",knownFeet:feet,sheetScale:PR.ftPerPx?PR.scaleLabel:null,at:new Date().toISOString()}};
+  // walls: the outer box ones become the building shell
+  let nWalls=0;
+  if(PR.walls!=="Skip"&&d.walls.length){
+    // outer-most horizontal and vertical lines become the building shell
+    const H_=d.walls.filter(w=>Math.abs(w.y1-w.y2)<1),V_=d.walls.filter(w=>Math.abs(w.x1-w.x2)<1);
+    const top=H_.length?Math.min(...H_.map(w=>w.y1)):null,bot=H_.length?Math.max(...H_.map(w=>w.y1)):null;
+    const lft=V_.length?Math.min(...V_.map(w=>w.x1)):null,rgt=V_.length?Math.max(...V_.map(w=>w.x1)):null;
+    d.walls.forEach(w=>{const outer=(Math.abs(w.y1-w.y2)<1&&(w.y1===top||w.y1===bot))||(Math.abs(w.x1-w.x2)<1&&(w.x1===lft||w.x1===rgt));
+      S.walls.push({id:uid(),x1:w.x1*k,y1:w.y1*k,x2:w.x2*k,y2:w.y2*k,shell:outer});nWalls++;});
+  }
+  // fans numbered in reading order: rows top to bottom, left to right
+  const md=fans.length?fans.map(f=>f.d).sort((a,b)=>a-b)[fans.length>>1]:1;
+  fans.sort((a,b)=>Math.abs(a.y-b.y)>md*0.8?a.y-b.y:a.x-b.x);
+  fans.forEach(f=>S.fans.push({id:uid(),x:f.x*k,y:f.y*k,brand:activeBrand,status:"New",fa:"Needs",dia:PR.dia+" ft",label:String(S.nextNum++),reloX:null,reloY:null,volt:"",control:"",chain:"",chainPos:"",notes:"From job print"}));
+  closeSheet("print");PR=null;
+  loadBg(()=>{fitAll();render();});updatePhotoMenu();updateScope();refreshCtx();refreshFanSwatch();scheduleSave();
+  showBanner(fans.length+" fans and "+nWalls+" walls added. Check one known dimension — Undo puts it all back.");setTimeout(hideBanner,4500);
+});
+
+/* ---------- Auto-place fans ---------- */
+const AP={dia:24,replace:"Keep"};
+function apBox(){
+  const shell=S.walls.filter(w=>w.shell),src=shell.length?shell:S.walls;
+  if(!src.length)return null;
+  const xs=src.flatMap(w=>[w.x1,w.x2]),ys=src.flatMap(w=>[w.y1,w.y2]);
+  const b={x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)};
+  return (b.x1-b.x0>4&&b.y1-b.y0>4)?b:null;
+}
+function apGrid(b){
+  const cov=Math.min(10,Math.max(1,parseFloat(document.getElementById("apCov").value)||4)),cd=AP.dia*cov;
+  const W=b.x1-b.x0,L=b.y1-b.y0;
+  let cols=parseInt(document.getElementById("apCols").value,10),rows=parseInt(document.getElementById("apRows").value,10);
+  const longX=W>=L;
+  const autoAlong=Math.ceil((longX?W:L)/cd),autoAcross=Math.ceil((longX?L:W)/cd);
+  if(!(cols>0))cols=autoAlong; if(!(rows>0))rows=autoAcross;
+  cols=Math.min(30,Math.max(1,cols));rows=Math.min(30,Math.max(1,rows));
+  const nx=longX?cols:rows,ny=longX?rows:cols,pts=[];
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)pts.push([b.x0+W*(i+.5)/nx,b.y0+L*(j+.5)/ny]);
+  return {pts,rows,cols,cov,sx:W/nx,sy:L/ny};
+}
+function apPreview(){
+  const b=apBox(),el=document.getElementById("apPreview");
+  if(!b){el.textContent="Draw the building first (Menu → Building shell / exterior).";document.getElementById("apGo").disabled=true;return;}
+  const g=apGrid(b);document.getElementById("apGo").disabled=false;
+  const tip=Math.min(g.sx,g.sy)-AP.dia;
+  el.textContent=g.pts.length+" fans · "+g.rows+" row"+(g.rows>1?"s":"")+" of "+g.cols+" · centers "+Math.round(g.sx)+" × "+Math.round(g.sy)+" ft"+(tip<0?" · blades would overlap!":"");
+}
+function openAutoPlace(){
+  buildSeg("apDia",["8","10","12","16","20","24"],String(AP.dia),v=>{AP.dia=+v;apPreview();});
+  buildSeg("apReplace",["Keep","Replace"],AP.replace,v=>{AP.replace=v;});
+  apPreview();openSheet("auto");
+}
+["apCov","apRows","apCols"].forEach(id=>document.getElementById(id).addEventListener("input",apPreview));
+document.getElementById("mAutoFans").addEventListener("click",()=>{closeSheet("menu");openAutoPlace();});
+document.getElementById("apCancel").addEventListener("click",()=>closeSheet("auto"));
+document.getElementById("apGo").addEventListener("click",()=>{
+  const b=apBox();if(!b)return;
+  const g=apGrid(b);
+  pushHistory();
+  if(AP.replace==="Replace")S.fans=S.fans.filter(f=>f.status!=="New");
+  g.pts.forEach(p=>S.fans.push({id:uid(),x:p[0],y:p[1],brand:activeBrand,status:"New",fa:"Needs",dia:AP.dia+" ft",label:String(S.nextNum++),reloX:null,reloY:null,volt:"",control:"",chain:"",chainPos:"",notes:""}));
+  closeSheet("auto");render();updateScope();refreshCtx();
+  showBanner(g.pts.length+" fans placed · tap 3D to check heights");setTimeout(hideBanner,2600);
+});
 document.getElementById("mBackup").addEventListener("click",()=>{closeSheet("menu");backupAll();});
 document.getElementById("mRestore").addEventListener("click",()=>{closeSheet("menu");document.getElementById("restoreInput").click();});
 
