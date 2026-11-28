@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Layout 3D</title>
+<style>
+/* 3D view of the current Layout plan. Opened full-screen by layout/index.html in an iframe.
+   Gets the plan by postMessage; sends back heights and close. three.js is bundled in ./vendor for offline use. */
+:root{--bg:#0E1117;--panel:rgba(23,28,38,.94);--panel2:#1F2633;--line:#2B3340;--text:#E7ECF4;--muted:#8B95A7;--amber:#FF7A1A;--good:#22C55E;--warn:#F5B82E;--bad:#EF4444}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.bar{position:fixed;left:0;right:0;top:0;display:flex;gap:6px;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;background:linear-gradient(var(--bg),rgba(14,17,23,0))}
+.bar .t{flex:1;line-height:1.1}
+.bar .t small{display:block;color:var(--muted);font-size:11px;letter-spacing:.02em}
+.bar .t b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.ib{flex:0 0 auto;height:40px;min-width:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-weight:700;font-size:14px}
+.ib[aria-pressed=true]{background:var(--amber);border-color:var(--amber);color:#111}
+.toggles{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 60px);display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 20px)}
+.panel{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 60px);width:340px;max-height:calc(100dvh - env(safe-area-inset-top) - 76px);overflow:auto;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:16px;padding:10px 14px 14px}
+.fold{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:40px;padding:0 2px;background:none;border:0;color:var(--text);font-weight:800;font-size:15px}
+.fold i{font-style:normal;transition:transform .2s}
+.panel.closed .fold i{transform:rotate(-90deg)}
+.panel.closed #body{display:none}
+.read{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0 6px}
+.read div{background:#0b0e13;border-radius:10px;padding:7px 9px}
+.read b{display:block;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.read small{color:var(--muted);font-size:12px}
+h4{margin:12px 0 6px;font-size:12px;color:var(--muted);font-weight:700}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.f label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+.f input{width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:16px;font-weight:700;padding:0 10px}
+.checks{list-style:none;margin:0;padding:0;font-size:14px}
+.checks li{padding:6px 0 6px 20px;position:relative;border-bottom:1px solid var(--line)}
+.checks li::before{content:"";position:absolute;left:3px;top:12px;width:9px;height:9px;border-radius:50%;background:var(--good)}
+.checks li.w::before{background:var(--warn)}
+.checks li.b::before{background:var(--bad)}
+.note{margin:10px 0 0;font-size:12px;color:var(--muted)}
+#empty{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:30px;color:var(--muted)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.fold i{transition:none}}
+@media(max-width:700px){
+  .panel{left:8px;right:8px;top:auto;bottom:calc(env(safe-area-inset-bottom) + 8px);width:auto;max-height:50dvh}
+  .read b{font-size:18px}
+}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="bar">
+  <button class="ib" id="close" aria-label="Back to 2D plan">‹ 2D</button>
+  <div class="t"><small>3D VIEW</small><b id="job">Plan</b></div>
+  <button class="ib" id="top" aria-pressed="false">Top</button>
+</div>
+<div class="toggles">
+  <button class="ib" id="tCov" aria-pressed="true">Coverage</button>
+  <button class="ib" id="tLbl" aria-pressed="true">Numbers</button>
+  <button class="ib" id="tSpin" aria-pressed="true">Spin</button>
+</div>
+
+<section class="panel" id="panel" aria-label="3D settings and checks">
+  <button class="fold" id="fold" aria-expanded="true"><span>Heights &amp; checks</span><i aria-hidden="true">▾</i></button>
+  <div class="read">
+    <div><b id="rFans">0</b><small>Fans</small></div>
+    <div><b id="rBlade">–</b><small>Blade ht</small></div>
+    <div><b id="rCov">–</b><small>Coverage</small></div>
+  </div>
+  <div id="body">
+    <h4>Heights (ft)</h4>
+    <div class="g2">
+      <div class="f"><label for="hCeil">Ceiling / deck</label><input id="hCeil" type="number" inputmode="decimal" min="8" max="120"></div>
+      <div class="f"><label for="hDrop">Deck to blades</label><input id="hDrop" type="number" inputmode="decimal" min="0.5" max="60"></div>
+      <div class="f"><label for="hRack">Top of racking</label><input id="hRack" type="number" inputmode="decimal" min="0" max="100"></div>
+      <div class="f"><label for="hCov">Coverage × fan dia</label><input id="hCov" type="number" inputmode="decimal" min="1" max="10" step="0.5"></div>
+    </div>
+    <h4>Checks</h4>
+    <ul class="checks" id="checks"></ul>
+    <p class="note">Heights are saved with this plan. Coverage circle size is your assumption. Checks are reminders, not code or manufacturer limits — verify sprinklers, lights and clearances on site.</p>
+  </div>
+</section>
+<div id="empty"><p>Nothing to show yet. Draw the building or place fans in the 2D plan, then tap 3D again.</p></div>
+
+<script type="module">
+import * as THREE from './vendor/three.module.min.js';
+import { OrbitControls } from './vendor/OrbitControls.js';
+{
+const $ = id => document.getElementById(id);
+const parentWin = window.parent !== window ? window.parent : null;
+const send = msg => { if (parentWin) parentWin.postMessage(msg, location.origin); };
+
+let P = null;                          // plan from Layout
+let H = { ceil: 32, drop: 6, rack: 20, cov: 4 };
+const ui = { cov: true, lbl: true, spin: !matchMedia('(prefers-reduced-motion: reduce)').matches, top: false };
+$('tSpin').setAttribute('aria-pressed', ui.spin);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+$('stage').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0E1117);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 8000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xdfe6f0, 0x2a2620, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.3); sun.position.set(0.4, 1, 0.3); scene.add(sun);
+
+const M = {
+  floor: new THREE.MeshStandardMaterial({ color: 0x41464c, roughness: 0.9 }),
+  wall: new THREE.MeshStandardMaterial({ color: 0x8a95a3, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
+  steel: new THREE.MeshStandardMaterial({ color: 0x5d656e, metalness: 0.5, roughness: 0.5 }),
+  rack: new THREE.MeshStandardMaterial({ color: 0x2457a6, roughness: 0.6, transparent: true, opacity: 0.85 }),
+  office: new THREE.MeshStandardMaterial({ color: 0x9aa4b0, transparent: true, opacity: 0.35, depthWrite: false }),
+  conveyor: new THREE.MeshStandardMaterial({ color: 0x6b737c, roughness: 0.6 }),
+  zone: new THREE.MeshBasicMaterial({ color: 0xEF4444, transparent: true, opacity: 0.25, depthWrite: false }),
+  prod: new THREE.MeshBasicMaterial({ color: 0xF5B82E, transparent: true, opacity: 0.18, depthWrite: false }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x23272d, roughness: 0.5, metalness: 0.5 }),
+  alu: new THREE.MeshStandardMaterial({ color: 0xd4d9df, roughness: 0.3, metalness: 0.8 }),
+  ghost: new THREE.MeshBasicMaterial({ color: 0xEF4444, transparent: true, opacity: 0.35, depthWrite: false }),
+  cov: new THREE.MeshBasicMaterial({ color: 0x4fa9ff, transparent: true, opacity: 0.16, depthWrite: false }),
+  ring: new THREE.MeshBasicMaterial({ color: 0x7cc4ff, transparent: true, opacity: 0.7 }),
+  dev: new THREE.MeshStandardMaterial({ color: 0xF5B82E, roughness: 0.5 }),
+  line: new THREE.LineBasicMaterial({ color: 0x9aa4b0 })
+};
+const world = new THREE.Group(); scene.add(world);
+const covGroup = new THREE.Group(), lblGroup = new THREE.Group();
+let rotors = [], center = { x: 0, y: 0 }, span = 100;
+
+const num = (v, d) => { const n = parseFloat(v); return isFinite(n) ? n : d; };
+const f1 = v => (Math.round(v * 10) / 10).toString();
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const X = x => x - center.x, Z = y => y - center.y;      // plan (ft, y down) -> world
+
+function airfoil(c, t) {
+  const s = new THREE.Shape();
+  s.moveTo(-c / 2, 0);
+  s.bezierCurveTo(-c / 2, t * 1.3, c * 0.05, t * 1.1, c / 2, 0.006);
+  s.bezierCurveTo(c * 0.1, -t * 0.15, -c / 2, -t * 0.35, -c / 2, 0);
+  return s;
+}
+function tag(text, color) {
+  const c = document.createElement('canvas'); c.width = 160; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = color || '#FF7A1A'; g.beginPath(); g.roundRect(4, 4, 152, 56, 14); g.fill();
+  g.fillStyle = '#111'; g.font = '800 36px -apple-system, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(String(text).slice(0, 6), 80, 34);
+  return new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+}
+function clear(g) {
+  g.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material && n.material.map) { n.material.map.dispose(); n.material.dispose(); } });
+  g.clear();
+}
+
+/* ----- geometry helpers ----- */
+function box(w, h, d, mat, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); return m; }
+function rectGroup(r) {           // a group positioned at the rect center, rotated like the 2D plan
+  const g = new THREE.Group();
+  g.position.set(X(r.x + r.w / 2), 0, Z(r.y + r.h / 2));
+  g.rotation.y = -(r.rot || 0) * Math.PI / 180;
+  return g;
+}
+function toLocal(px, py, r) {     // plan point into rack-local (unrotated, centered) coords
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2, a = -(r.rot || 0) * Math.PI / 180;
+  const dx = px - cx, dy = py - cy;
+  return [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)];
+}
+function distToRect(px, py, r) {
+  const [lx, ly] = toLocal(px, py, r);
+  const dx = Math.max(Math.abs(lx) - r.w / 2, 0), dy = Math.max(Math.abs(ly) - r.h / 2, 0);
+  return Math.hypot(dx, dy);
+}
+function segDist(px, py, w) {
+  const vx = w.x2 - w.x1, vy = w.y2 - w.y1, L2 = vx * vx + vy * vy || 1;
+  const t = Math.max(0, Math.min(1, ((px - w.x1) * vx + (py - w.y1) * vy) / L2));
+  return Math.hypot(px - (w.x1 + t * vx), py - (w.y1 + t * vy));
+}
+
+/* ----- fans in this plan ----- */
+function fanList() {
+  return (P.fans || []).map(f => {
+    const moved = f.status === 'Relocate' && f.reloX != null && f.reloY != null;
+    const dia = num(f.dia, NaN);
+    return { f, x: moved ? f.reloX : f.x, y: moved ? f.reloY : f.y, ox: f.x, oy: f.y, moved,
+      remove: f.status === 'Remove', sized: isFinite(dia) && dia > 2, dia: isFinite(dia) && dia > 2 ? dia : 24,
+      color: (P.brands && P.brands[f.brand] && P.brands[f.brand].color) || '#FF7A1A', label: f.label || '' };
+  });
+}
+
+function build() {
+  clear(world); clear(covGroup); clear(lblGroup); rotors = [];
+  world.add(covGroup, lblGroup);
+  const ceil = H.ceil, bladeY = Math.max(1, ceil - H.drop);
+  const walls = P.walls || [], fans = fanList();
+
+  // extents
+  const xs = [], ys = [];
+  walls.forEach(w => { xs.push(w.x1, w.x2); ys.push(w.y1, w.y2); });
+  fans.forEach(a => { xs.push(a.x - a.dia / 2, a.x + a.dia / 2); ys.push(a.y - a.dia / 2, a.y + a.dia / 2); });
+  (P.racking || []).concat(P.rooms || []).forEach(r => { xs.push(r.x, r.x + r.w); ys.push(r.y, r.y + r.h); });
+  (P.columns || []).forEach(c => { xs.push(c.x); ys.push(c.y); });
+  if (!xs.length) { $('empty').style.display = 'grid'; return; }
+  $('empty').style.display = 'none';
+  const minx = Math.min(...xs), maxx = Math.max(...xs), miny = Math.min(...ys), maxy = Math.max(...ys);
+  center = { x: (minx + maxx) / 2, y: (miny + maxy) / 2 };
+  span = Math.max(maxx - minx, maxy - miny, 40);
+
+  // floor
+  const fw = (maxx - minx) + 20, fd = (maxy - miny) + 20;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(fw, fd), M.floor); floor.rotation.x = -Math.PI / 2; world.add(floor);
+  const step = span > 400 ? 20 : 10, gp = [];
+  for (let x = -fw / 2; x <= fw / 2; x += step) gp.push(x, 0.04, -fd / 2, x, 0.04, fd / 2);
+  for (let z = -fd / 2; z <= fd / 2; z += step) gp.push(-fw / 2, 0.04, z, fw / 2, 0.04, z);
+  const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3));
+  world.add(new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ color: 0x565e68 })));
+
+  // walls
+  walls.forEach(w => {
+    const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1); if (len < 0.1) return;
+    const m = box(len, ceil, 0.7, M.wall, X((w.x1 + w.x2) / 2), ceil / 2, Z((w.y1 + w.y2) / 2));
+    m.rotation.y = -Math.atan2(w.y2 - w.y1, w.x2 - w.x1); world.add(m);
+    const top = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(X(w.x1), ceil, Z(w.y1)), new THREE.Vector3(X(w.x2), ceil, Z(w.y2))]);
+    world.add(new THREE.Line(top, M.line));
+  });
+
+  // columns
+  (P.columns || []).forEach(c => world.add(box(1, ceil, 1, M.steel, X(c.x), ceil / 2, Z(c.y))));
+
+  // rooms (floor outline)
+  (P.rooms || []).forEach(r => {
+    const g = rectGroup(r);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(r.w, 0.1, r.h)), M.line); e.position.y = 0.06; g.add(e);
+    world.add(g);
+  });
+
+  // racking & areas
+  (P.racking || []).forEach(r => {
+    const g = rectGroup(r), fill = r.fill || 'rack';
+    if (fill === 'rack') {
+      const depth = Math.max(2, r.depth || 16), aisle = Math.max(2, r.aisle || 12), period = depth + aisle, horiz = (r.dir || 'h') === 'h';
+      const across = horiz ? r.h : r.w, along = horiz ? r.w : r.h;
+      for (let s = 0, n = 0; s < across && n < 300; s += period, n++) {
+        const d = Math.min(depth, across - s), mid = -across / 2 + s + d / 2;
+        const m = horiz ? box(along, H.rack, d, M.rack, 0, H.rack / 2, mid) : box(d, H.rack, along, M.rack, mid, H.rack / 2, 0);
+        g.add(m);
+      }
+    } else if (fill === 'office') g.add(box(r.w, 10, r.h, M.office, 0, 5, 0));
+    else if (fill === 'conveyor') g.add(box(r.w, 3, r.h, M.conveyor, 0, 1.5, 0));
+    else if (fill === 'restricted' || fill === 'production') {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.h), fill === 'restricted' ? M.zone : M.prod); p.rotation.x = -Math.PI / 2; p.position.y = 0.07; g.add(p);
+    }
+    world.add(g);
+  });
+
+  // devices (panels / controllers)
+  (P.devices || []).forEach(d => { if (isFinite(d.x) && isFinite(d.y)) world.add(box(1.6, 2.4, 0.8, M.dev, X(d.x), 5, Z(d.y))); });
+
+  // fans
+  const geoCache = {};
+  const geos = dia => {
+    if (geoCache[dia]) return geoCache[dia];
+    const R = dia / 2, hubR = Math.max(0.5, dia * 0.045), len = R - hubR - 0.1, chord = THREE.MathUtils.clamp(dia * 0.028, 0.35, 0.62);
+    const blade = new THREE.ExtrudeGeometry(airfoil(chord, chord * 0.14), { depth: len, bevelEnabled: false, curveSegments: 8 });
+    blade.translate(0, 0, hubR - 0.05);
+    const cr = R * H.cov;
+    return geoCache[dia] = { blade, hub: new THREE.CylinderGeometry(hubR, hubR, 0.55, 28), motor: new THREE.CylinderGeometry(hubR * 0.7, hubR * 0.7, 1.4, 20),
+      cov: new THREE.CircleGeometry(cr, 64), ring: new THREE.RingGeometry(cr - Math.max(0.3, cr * 0.008), cr, 96), disc: new THREE.CircleGeometry(R, 40) };
+  };
+  const rodLen = Math.max(0.5, H.drop - 2.2);
+  const rodGeo = new THREE.CylinderGeometry(0.16, 0.16, rodLen, 10);
+  const lblScale = Math.max(4, span * 0.035);
+  fans.forEach((a, i) => {
+    const G = geos(a.dia), x = X(a.x), z = Z(a.y);
+    const hubMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(a.color), roughness: 0.4, metalness: 0.2 });
+    if (a.remove) {
+      const d = new THREE.Mesh(G.disc, M.ghost); d.position.set(x, bladeY, z); d.rotation.x = -Math.PI / 2; world.add(d);
+    } else {
+      const rod = new THREE.Mesh(rodGeo, M.steel); rod.position.set(x, ceil - rodLen / 2, z); world.add(rod);
+      const motor = new THREE.Mesh(G.motor, M.dark); motor.position.set(x, bladeY + 1.3, z); world.add(motor);
+      const rotor = new THREE.Group(); rotor.position.set(x, bladeY, z);
+      rotor.add(new THREE.Mesh(G.hub, hubMat));
+      const nb = 8;
+      for (let b = 0; b < nb; b++) {
+        const arm = new THREE.Group(); arm.rotation.y = b * Math.PI * 2 / nb;
+        const pitch = new THREE.Group(); pitch.rotation.z = -0.17; arm.add(pitch);
+        pitch.add(new THREE.Mesh(G.blade, M.alu)); rotor.add(arm);
+      }
+      world.add(rotor); rotors.push(rotor);
+      const cov = new THREE.Mesh(G.cov, M.cov); cov.rotation.x = -Math.PI / 2; cov.position.set(x, 0.08 + i * 0.001, z); covGroup.add(cov);
+      const ring = new THREE.Mesh(G.ring, M.ring); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.1, z); covGroup.add(ring);
+      if (a.moved) {
+        const d = new THREE.Mesh(G.disc, M.ghost); d.rotation.x = -Math.PI / 2; d.position.set(X(a.ox), bladeY, Z(a.oy)); world.add(d);
+      }
+    }
+    const t = tag(a.label || '?', a.remove ? '#EF4444' : '#FF7A1A');
+    t.position.set(x, bladeY + 4 + lblScale * 0.3, z); t.scale.set(lblScale, lblScale * 0.4, 1); lblGroup.add(t);
+  });
+  covGroup.visible = ui.cov; lblGroup.visible = ui.lbl;
+  report(fans, bladeY);
+}
+
+/* ----- checks ----- */
+function report(fans, bladeY) {
+  const live = fans.filter(a => !a.remove);
+  $('rFans').textContent = live.length;
+  $('rBlade').textContent = f1(bladeY) + '′';
+  const out = [];
+  const add = (lvl, html) => out.push(`<li class="${lvl}">${html}</li>`);
+
+  if (!live.length) add('w', 'No fans in this plan yet. Use Add → Fan, or Menu → Auto-place fans.');
+  if (H.drop >= H.ceil) add('b', 'Deck-to-blade drop is more than the ceiling height.');
+  add(bladeY < 10 ? 'w' : '', `Blades at ${f1(bladeY)} ft above floor` + (bladeY < 10 ? ' — under 10 ft, check the install guide' : ''));
+
+  const unsized = live.filter(a => !a.sized).length;
+  if (unsized) add('w', `${unsized} fan${unsized > 1 ? 's have' : ' has'} no size set — drawn as 24 ft. Set size in the fan's card.`);
+
+  // over racking
+  const racks = (P.racking || []).filter(r => (r.fill || 'rack') === 'rack');
+  const over = live.filter(a => racks.some(r => distToRect(a.x, a.y, r) < a.dia / 2));
+  if (over.length) {
+    const gap = bladeY - H.rack;
+    add(gap < 0 ? 'b' : gap < 3 ? 'w' : '', `${over.length} fan${over.length > 1 ? 's' : ''} over racking · blade to rack top ${f1(gap)} ft` +
+      (gap < 0 ? ' — blades below rack top!' : gap < 3 ? ' — tight, check product height and sprinklers' : ''));
+  }
+
+  // fan to fan
+  let best = null;
+  for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+    const a = live[i], b = live[j], gap = Math.hypot(a.x - b.x, a.y - b.y) - a.dia / 2 - b.dia / 2;
+    if (!best || gap < best.gap) best = { gap, a, b };
+  }
+  if (best) add(best.gap < 0 ? 'b' : best.gap < Math.min(best.a.dia, best.b.dia) ? 'w' : '',
+    `Closest tip-to-tip: #${esc(best.a.label)} ↔ #${esc(best.b.label)} ${f1(best.gap)} ft` + (best.gap < 0 ? ' — blades overlap!' : ''));
+
+  // fan to walls / columns
+  const walls = P.walls || [];
+  if (walls.length && live.length) {
+    let w = null;
+    live.forEach(a => walls.forEach(s => { const g = segDist(a.x, a.y, s) - a.dia / 2; if (!w || g < w.gap) w = { gap: g, a }; }));
+    add(w.gap < 0 ? 'b' : w.gap < w.a.dia / 2 ? 'w' : '', `Closest blade tip to a wall: #${esc(w.a.label)} ${f1(w.gap)} ft` + (w.gap < 0 ? ' — blade crosses a wall!' : ''));
+  }
+  const cols = P.columns || [];
+  if (cols.length && live.length) {
+    let c = null;
+    live.forEach(a => cols.forEach(k => { const g = Math.hypot(a.x - k.x, a.y - k.y) - a.dia / 2; if (!c || g < c.gap) c = { gap: g, a }; }));
+    add(c.gap < 1 ? 'w' : '', `Closest blade tip to a column: #${esc(c.a.label)} ${f1(c.gap)} ft` + (c.gap < 0 ? ' — over a column, check height' : ''));
+  }
+
+  // coverage inside building footprint (bounding box of shell walls, else all walls)
+  const shell = walls.filter(w => w.shell);
+  const wide = ws => { const xs = ws.flatMap(w => [w.x1, w.x2]), ys = ws.flatMap(w => [w.y1, w.y2]); return Math.max(...xs) - Math.min(...xs) > 4 && Math.max(...ys) - Math.min(...ys) > 4; };
+  const src = shell.length && wide(shell) ? shell : walls;
+  if (src.length && live.length) {
+    const xs = src.flatMap(w => [w.x1, w.x2]), ys = src.flatMap(w => [w.y1, w.y2]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const n = 100; let hit = 0;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const px = x0 + (x1 - x0) * (i + 0.5) / n, py = y0 + (y1 - y0) * (j + 0.5) / n;
+      if (live.some(a => (a.x - px) ** 2 + (a.y - py) ** 2 <= (a.dia * H.cov / 2) ** 2)) hit++;
+    }
+    const pct = Math.round(hit / (n * n) * 100);
+    $('rCov').textContent = pct + '%';
+    add(pct < 80 ? 'w' : '', `Building floor inside a coverage circle: ${pct}%` + (pct < 80 ? ' — gaps' : ''));
+  } else $('rCov').textContent = '–';
+
+  const moved = fans.filter(a => a.moved).length, gone = fans.filter(a => a.remove).length;
+  if (moved || gone) add('', `Red discs: ${moved ? moved + ' old spot' + (moved > 1 ? 's' : '') + ' (relocate)' : ''}${moved && gone ? ', ' : ''}${gone ? gone + ' fan' + (gone > 1 ? 's' : '') + ' marked Remove' : ''}`);
+  add('', 'Sprinklers, lights and cranes aren’t modeled — verify on site.');
+  $('checks').innerHTML = out.join('');
+}
+
+/* ----- camera ----- */
+function frame() {
+  controls.target.set(0, ui.top ? 0 : H.ceil * 0.3, 0);
+  if (ui.top) {
+    controls.minPolarAngle = 0; controls.maxPolarAngle = 0.0001;
+    camera.position.set(0, span * 1.2 * Math.max(1, innerHeight / innerWidth), 0.01);
+  } else {
+    controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI * 0.49;
+    camera.position.set(span * 0.55, span * 0.45 + H.ceil, span * 0.75);
+  }
+  controls.maxDistance = span * 5; controls.minDistance = 6;
+  camera.far = span * 12; camera.updateProjectionMatrix();
+  controls.update();
+}
+
+/* ----- inputs ----- */
+const lim = { ceil: [8, 120], drop: [0.5, 60], rack: [0, 100], cov: [1, 10] };
+const ids = { ceil: 'hCeil', drop: 'hDrop', rack: 'hRack', cov: 'hCov' };
+function fillInputs() { for (const k in ids) $(ids[k]).value = H[k]; }
+for (const k in ids) $(ids[k]).addEventListener('change', e => {
+  const v = parseFloat(e.target.value);
+  H[k] = isFinite(v) ? Math.min(lim[k][1], Math.max(lim[k][0], v)) : H[k];
+  e.target.value = H[k];
+  send({ type: 'fg3d-heights', h3d: { ...H } });
+  if (P) build();
+});
+function toggle(id, key, fn) {
+  $(id).addEventListener('click', () => { ui[key] = !ui[key]; $(id).setAttribute('aria-pressed', ui[key]); fn && fn(); });
+}
+toggle('tCov', 'cov', () => covGroup.visible = ui.cov);
+toggle('tLbl', 'lbl', () => lblGroup.visible = ui.lbl);
+toggle('tSpin', 'spin');
+toggle('top', 'top', frame);
+$('close').addEventListener('click', () => send({ type: 'fg3d-close' }));
+$('fold').addEventListener('click', () => {
+  const closed = !$('panel').classList.contains('closed');
+  $('panel').classList.toggle('closed', closed); $('fold').setAttribute('aria-expanded', !closed);
+});
+if (innerWidth < 700) { $('panel').classList.add('closed'); $('fold').setAttribute('aria-expanded', 'false'); }
+
+/* ----- plan in ----- */
+addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'fg3d-load') return;
+  P = e.data.plan || {};
+  if (P.h3d) for (const k in H) { const v = num(P.h3d[k], NaN); if (isFinite(v)) H[k] = v; }
+  $('job').textContent = P.job || 'Plan';
+  fillInputs(); build(); frame();
+});
+
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+fillInputs();
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (ui.spin) for (const r of rotors) r.rotation.y -= 0.9 * dt;
+  controls.update(); renderer.render(scene, camera);
+});
+send({ type: 'fg3d-ready' });
+}
+</script>
+</body>
+</html>
