@@ -17,7 +17,7 @@ const S=window.FGTStore;
  S.setItem('fanlayout.v1',JSON.stringify(layout));
  assert.equal(physical.get('fgt-jobs'),'LIVE-JOBS');assert.equal(physical.get('fgt-current'),'LIVE-CURRENT');assert.equal(physical.get('fgt2:abc:fanlayout.v1'),'LIVE-LAYOUT');
  assert.equal(physical.get('v2:fgt-jobs')!=null,true);assert.equal(physical.get('v2:fgt2:abc:fanlayout.v1')!=null,true);
- await assert.rejects(S.importLiveBackup(b),/empty V2/);
+ // Non-empty workspace now adds the backup as a new project instead of refusing.
  console.log('PASS: live-format backup and photo import to isolated V2, mixed estimate, live keys unchanged, V2 export includes photo');
 })().catch(e=>{console.error(e);process.exitCode=1});
 // The attached live Home patch reads the original, unprefixed photo database.

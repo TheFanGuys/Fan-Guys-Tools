@@ -48,7 +48,16 @@
  }
  async function importLiveBackup(b){
   const inventory=validateLiveBackup(b);
-  if(raw.length)throw Error('Import into an empty V2 workspace to avoid overwriting work.');
+  if(raw.length&&jobs().length){ // workspace already has projects: add the backup as its own new project, overwrite nothing
+  const id=uid(),stamp=new Date().toLocaleDateString(),list=jobs();
+  const proj={id,name:'Restored backup '+stamp,customer:'',created:Date.now(),updated:Date.now()};
+  const records={};for(const [k,v] of Object.entries(b.data)){if(scoped.includes(k))records[key(k,id)]=v;else if(k!=='fgt-jobs'&&k!=='fgt-current'&&raw.getItem(k)===null)records[k]=v;}
+  if(!Object.keys(records).some(k=>k.startsWith(prefix)))throw Error('This backup has no tool data to restore.');
+  await putPhotos(b.photos||{});
+  try{for(const [k,v] of Object.entries(records))raw.setItem(k,v);list.push(proj);saveJobs(list);raw.setItem('fgt-current',JSON.stringify(id));}
+  catch(e){for(const k of Object.keys(records))raw.removeItem(k);throw Error('Storage full. Nothing was changed.');}
+  signal(true);return Object.assign({},inventory,{project:proj.name});
+ }
   const records={};const list=JSON.parse(b.data['fgt-jobs']||'[]');let id=JSON.parse(b.data['fgt-current']||'null');
   if(!list.some(j=>j.id===id))id=list[0]?.id||uid();
   if(!list.length)list.push({id,name:'Recovered live work',created:Date.now(),updated:Date.now()});
