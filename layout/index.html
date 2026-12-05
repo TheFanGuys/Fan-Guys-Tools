@@ -631,10 +631,11 @@ document.getElementById("redoBtn").addEventListener("click",redo);
 function w2s(wx,wy){return [wx*view.scale+view.x, wy*view.scale+view.y];}
 function s2w(sx,sy){return [(sx-view.x)/view.scale, (sy-view.y)/view.scale];}
 function fanPos(f){const rel=(f.status==="Relocate"&&f.reloX!=null);return [rel?f.reloX:f.x, rel?f.reloY:f.y];}
-function fanAt(sx,sy){
+function fanAt(sx,sy,pad){
   if(layerVisible.fans===false)return null;
+  const reach=FAN_R+(pad==null?8:pad);
   for(let i=S.fans.length-1;i>=0;i--){const f=S.fans[i];const p=fanPos(f);const[cx,cy]=w2s(p[0],p[1]);
-    if(Math.hypot(sx-cx,sy-cy)<=FAN_R+8) return f;}
+    if(Math.hypot(sx-cx,sy-cy)<=reach) return f;}
   return null;
 }
 function wallAt(sx,sy){
@@ -726,7 +727,7 @@ function nodeName(ref){
   return o.label||DEV[o.type].code;}
 function deviceAt(sx,sy){
   if(layerVisible.devices===false)return null;
-  for(let i=S.devices.length-1;i>=0;i--){const d=S.devices[i];const[cx,cy]=w2s(d.x,d.y);
+  for(let i=S.devices.length-1;i>=0;i--){const d=S.devices[i];if(d.fanId)continue;const[cx,cy]=w2s(d.x,d.y);
     if(Math.abs(sx-cx)<=DEV_SH+3&&Math.abs(sy-cy)<=DEV_SH+3)return d;}
   return null;}
 function tapAt(sx,sy){
@@ -755,8 +756,12 @@ function createTap(from,ln,sx,sy){
   S.links.push({id:uid(),type:ln.type,a:from,b:{kind:"tap",id:tapId}});  // branch matches the wire it taps into
   wireFrom=null; updateScope(); refreshCtx(); render();
   showBanner("Tap added — the branch ties into the "+(WIRE[ln.type]||WIRE.fa).label.replace(" wire","")+" trunk here.");}
+// A controller/keypad set directly under a fan rides with that fan (no comm run drawn).
+function syncUnderFan(){for(const d of S.devices){if(!d.fanId)continue;const f=S.fans.find(x=>x.id===d.fanId);
+  if(!f){delete d.fanId;continue;}const p=fanPos(f);d.x=p[0];d.y=p[1];}}
+function underFanDevices(fanId){return S.devices.filter(d=>d.fanId===fanId);}
 function hitNode(sx,sy){
-  const f=fanAt(sx,sy); if(f)return{kind:"fan",id:f.id};
+  const f=fanAt(sx,sy,tool==="wire"?16:8); if(f)return{kind:"fan",id:f.id};  // bigger target when wiring — easy to hit with a thumb
   const d=deviceAt(sx,sy); if(d)return{kind:"device",id:d.id};
   return null;}
 function rectBBox(o){
@@ -883,7 +888,7 @@ const THEMES={
 let TH=THEMES.dark, themeMode="dark";
 addEventListener("fgt-theme-change",e=>applyTheme(e.detail));
 function applyTheme(mode){themeMode=(mode==="light")?"light":"dark";TH=THEMES[themeMode];document.documentElement.dataset.theme=themeMode;FGTStore.setItem("fgt-theme",JSON.stringify(themeMode));document.body.classList.toggle("light",themeMode==="light");try{FGTStore.setItem("lp_theme",themeMode);}catch(e){}if(typeof render==="function")render();}
-function render(){syncTaps();if(persistenceReady&&!VIEWONLY)scheduleSave();try{drawScene(ctx, view, FAN_R*DPR, DPR, true);if(calibration?.points.length){ctx.save();ctx.strokeStyle="#ff7a1a";ctx.fillStyle="#fff";ctx.lineWidth=3*DPR;const points=calibration.points.map(p=>w2s(...p));if(points.length===2){ctx.beginPath();ctx.moveTo(points[0][0]*DPR,points[0][1]*DPR);ctx.lineTo(points[1][0]*DPR,points[1][1]*DPR);ctx.stroke();}for(const [x,y] of points){ctx.beginPath();ctx.arc(x*DPR,y*DPR,8*DPR,0,7);ctx.fill();ctx.stroke();}ctx.restore();}}catch(e){console.error("render error:",e);} try{updateColReadout();}catch(e){}}
+function render(){syncUnderFan();syncTaps();if(persistenceReady&&!VIEWONLY)scheduleSave();try{drawScene(ctx, view, FAN_R*DPR, DPR, true);if(calibration?.points.length){ctx.save();ctx.strokeStyle="#ff7a1a";ctx.fillStyle="#fff";ctx.lineWidth=3*DPR;const points=calibration.points.map(p=>w2s(...p));if(points.length===2){ctx.beginPath();ctx.moveTo(points[0][0]*DPR,points[0][1]*DPR);ctx.lineTo(points[1][0]*DPR,points[1][1]*DPR);ctx.stroke();}for(const [x,y] of points){ctx.beginPath();ctx.arc(x*DPR,y*DPR,8*DPR,0,7);ctx.fill();ctx.stroke();}ctx.restore();}}catch(e){console.error("render error:",e);} try{updateColReadout();}catch(e){}}
 function gridLabel(col){
   const g=S.bayGrid; if(!g||!g.ux) return null;
   const i=Math.round((col.x-g.px)/g.ux);
@@ -1146,6 +1151,11 @@ function drawScene(c, tx, fanR, dpr, live){
     const connFans=new Set(); if(ln.a.kind==="fan")connFans.add(ln.a.id); if(ln.b.kind==="fan")connFans.add(ln.b.id);
     const hopC=[]; for(const f of visibleItems("fans")){if(connFans.has(f.id))continue;const fp=fanPos(f);hopC.push(P(fp[0],fp[1]));}
     strokeRouteHops(c, sp, hopC, fanR+9*dpr);
+    // run footage on the line (skip zero-length / under-fan runs)
+    {let ft=0,bi=-1,bl=0;for(let k=1;k<rt.length;k++){ft+=Math.hypot(rt[k][0]-rt[k-1][0],rt[k][1]-rt[k-1][1]);const L=Math.hypot(sp[k][0]-sp[k-1][0],sp[k][1]-sp[k-1][1]);if(L>bl){bl=L;bi=k;}}
+     if(ft>=1&&bi>0&&bl>=34*dpr){const mx=(sp[bi][0]+sp[bi-1][0])/2,my=(sp[bi][1]+sp[bi-1][1])/2,txt=Math.round(ft)+"\u2032";
+      c.setLineDash([]);c.font=`700 ${10.5*dpr}px -apple-system,sans-serif`;c.textAlign="center";c.textBaseline="middle";const tw=c.measureText(txt).width;
+      c.fillStyle="rgba(10,13,18,.85)";roundRect(c,mx-tw/2-5*dpr,my-8*dpr,tw+10*dpr,16*dpr,5*dpr);c.fill();c.fillStyle=wr.color;c.fillText(txt,mx,my+0.5*dpr);}}
     c.setLineDash([]);
     if(seld&&ln.pts){c.fillStyle="#fff";c.strokeStyle="#FF7A1A";c.lineWidth=2*dpr;
       for(const pt of ln.pts){const[hx,hy]=P(pt[0],pt[1]);c.beginPath();c.rect(hx-5*dpr,hy-5*dpr,10*dpr,10*dpr);c.fill();c.stroke();}}
@@ -1180,6 +1190,7 @@ function drawScene(c, tx, fanR, dpr, live){
   }
   // devices (FAP / controller / keypad / panels)
   for(const d of visibleItems("devices")){
+    if(d.fanId)continue;   // under-fan devices draw as a badge on the fan
     const[x,y]=P(d.x,d.y); const meta=DEV[d.type]||DEV.fap; const sh=DEV_SH*dpr;
     const seld=live&&sel&&sel.kind==="device"&&sel.id===d.id;
     const wfrom=live&&wireFrom&&wireFrom.kind==="device"&&wireFrom.id===d.id;
@@ -1255,6 +1266,7 @@ function drawScene(c, tx, fanR, dpr, live){
     // control-type tick (small letter, bottom-right) when set
     if(f.control){const ab=ctrlAbbr(f.control); if(ab)miniBadge(c,x+fanR*0.9,y+fanR*0.9,ab,"#1F2633",dpr,true);}
     if(f.photos&&f.photos.length)miniBadge(c,x-fanR*0.9,y-fanR*0.9,String(f.photos.length),"#0EA5A4",dpr);
+    if(layerVisible.devices!==false){const uf=underFanDevices(f.id);if(uf.length){const m=DEV[uf[0].type]||DEV.controller;miniBadge(c,x-fanR*0.9,y+fanR*0.9,uf[0].type==="keypad"?"K":"C",m.color,dpr);}}
     // selection / wire-source halo
     if(live&&((sel&&sel.kind==="fan"&&sel.id===f.id)||(wireFrom&&wireFrom.kind==="fan"&&wireFrom.id===f.id))){c.strokeStyle="#FF7A1A";c.lineWidth=2.5*dpr;
       c.beginPath();c.arc(x,y,fanR+9*dpr,0,7);c.stroke();}
@@ -1436,6 +1448,15 @@ function handleTap(sx,sy){
   if(tool==="fap"||tool==="controller"||tool==="keypad"||tool==="panel480"||tool==="panel208"){
     const tt=tool; pushHistory();
     const dvId=uid();
+    const onFan=(tt==="controller"||tt==="keypad")?fanAt(sx,sy,0):null;   // tapped right on the fan icon = mounted under that fan
+    if(onFan){
+      const p=fanPos(onFan);
+      S.devices.push({id:dvId,type:tt,x:p[0],y:p[1],label:DEV[tt].code,fanId:onFan.id});
+      S.links.push({id:uid(),type:"comm",a:{kind:"device",id:dvId},b:{kind:"fan",id:onFan.id}});
+      setTool("pan");
+      showBanner(DEV[tt].code+" set directly under fan "+(onFan.label||"")+" — no comm run needed. Drop it on open floor next to the fan if you want a line.");
+      render();updateScope();return;
+    }
     S.devices.push({id:dvId,type:tt,x:w[0],y:w[1],label:DEV[tt].code});
     if(tt==="controller"||tt==="keypad"){
       setTool("wire");wireType="comm";wireFrom={kind:"device",id:dvId};refreshCtx();
@@ -1583,6 +1604,7 @@ function renderSelBar(){
     mkBtn("Edit","",()=>openFan(o));
     mkBtn(o.status==="Relocate"?"Move arrow":"Relocate","",()=>{closeSheet("fan");pending={type:"relocate",id:o.id};showBanner("Tap the new spot for fan #"+(o.label||""));});
     mkBtn("Wire","",()=>startWireFrom({kind:"fan",id:o.id}));
+    {const uf=underFanDevices(o.id);if(uf.length)mkBtn("Remove "+(DEV[uf[0].type]||DEV.controller).code,"",()=>{pushHistory();uf.forEach(dv=>removeLinksFor("device",dv.id));const ids=new Set(uf.map(x=>x.id));S.devices=S.devices.filter(x=>!ids.has(x.id));refreshCtx();render();updateScope();});}
     mkBtn("Delete","danger",()=>{pushHistory();removeLinksFor("fan",o.id);S.fans=S.fans.filter(x=>x.id!==o.id);sel=null;refreshCtx();render();updateScope();});
   } else if(sel.kind==="device"){
     hintSpan(nodeName({kind:"device",id:o.id}));
