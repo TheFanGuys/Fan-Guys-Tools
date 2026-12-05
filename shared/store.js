@@ -42,14 +42,16 @@
   for(const [k,v] of Object.entries(b.data)){if(!allowed.includes(k)||typeof v!=='string')throw Error('Invalid live backup record: '+k);checkJSON(k,v);}
   const photos=b.photos||{};if(typeof photos!=='object'||Array.isArray(photos))throw Error('Invalid photo inventory');
   for(const [id,value] of Object.entries(photos))if(typeof id!=='string'||typeof value!=='string'||!value.startsWith('data:image/'))throw Error('Invalid photo: '+id);
-  const layout=JSON.parse(b.data['fanlayout.v1']||'{}');
+  // Older backups never carried photos. Don't refuse them: photos still on this phone keep working; the rest are reported.
+  const layout=JSON.parse(b.data['fanlayout.v1']||'{}'),notInFile=[];
   for(const job of Object.values(layout.jobs||{}))for(const fan of job.fans||[])for(const photo of fan.photos||[])
-   if(photo.id&&!Object.prototype.hasOwnProperty.call(photos,photo.id))throw Error('Backup is missing Layout photo '+photo.id+'. Make a new live Home backup with the photo patch.');
+   if(photo.id&&!Object.prototype.hasOwnProperty.call(photos,photo.id))notInFile.push(photo.id);
   const list=JSON.parse(b.data['fgt-jobs']||'[]');if(!Array.isArray(list)||list.some(j=>!j||typeof j.id!=='string'||typeof j.name!=='string'))throw Error('Invalid job inventory');
-  return {jobs:list.length,photos:Object.keys(photos).length};
+  return {jobs:list.length,photos:Object.keys(photos).length,notInFile:[...new Set(notInFile)]};
  }
  async function importLiveBackup(b){
   const inventory=validateLiveBackup(b);
+  if(inventory.notInFile.length){const onPhone=await allPhotos();inventory.missingPhotos=inventory.notInFile.filter(id=>!Object.prototype.hasOwnProperty.call(onPhone,id)).length;}else inventory.missingPhotos=0;
   if(raw.length&&jobs().length){ // workspace already has projects: add the backup as its own new project, overwrite nothing
   const id=uid(),stamp=new Date().toLocaleDateString(),list=jobs();
   const proj={id,name:'Restored backup '+stamp,customer:'',created:Date.now(),updated:Date.now()};
