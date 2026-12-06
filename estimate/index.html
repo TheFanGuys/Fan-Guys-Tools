@@ -118,6 +118,10 @@
     .ev-btn:hover { border-color: #f59e0b; color: #f59e0b; }
     .ev-input { width: 90px; text-align: right; background: rgba(245,158,11,0.12); border: 1px solid #f59e0b; border-radius: 4px; color: #f59e0b; font-family: 'Barlow Condensed', sans-serif; font-size: 1.05rem; font-weight: 700; padding: .15rem .4rem; outline: none; flex-shrink: 0; }
 
+    .sched-chip { font: inherit; font-weight: 700; color: #B4501E; background: rgba(180,80,30,.08); border: 1px dashed rgba(180,80,30,.6); border-radius: 5px; padding: 1px 6px; margin: 0 1px; cursor: pointer; }
+    .sched-chip.edited { background: rgba(245,158,11,.18); border-style: solid; border-color: #f59e0b; }
+    .sched-chip-input { width: 64px; font-size: 16px; padding: 2px 4px; border: 1px solid #f59e0b; border-radius: 5px; }
+    @media print { .sched-chip { border: 0; background: none; padding: 0; color: inherit; font-weight: inherit; } }
     .sched-edit { margin: .5rem 0 .75rem; padding: .75rem; border: 1px solid rgba(245,158,11,.35); border-radius: 10px; }
     .sched-edit h4 { margin: 0 0 .5rem; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: #f59e0b; }
     .sched-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem .75rem; }
@@ -299,7 +303,7 @@
     </div>
     <div class="card">
       <div class="card-title">Materials &amp; Travel</div>
-      <div class="edit-hint">Click any amount to edit</div>
+      <div class="edit-hint">Tap any amount or orange number to edit</div>
       <div id="res-costs"></div>
     </div>
     <div id="sched-edit" class="sched-edit"></div>
@@ -440,7 +444,7 @@ function plan() {
     rooms: pick('rooms', crewSize),
     liftDays: pick('liftDays', days), carDays: pick('carDays', days),
     hotelRate: pick('hotelRate', td.hotel), carRate: pick('carRate', td.car),
-    liftRate: pick('liftRate', 250), td: td };
+    liftRate: pick('liftRate', 250), fuelDays: pick('fuelDays', days), fuelRate: pick('fuelRate', 25), td: td };
 }
 
 function getTier() { return manualTier || (locationInfo ? locationInfo.tier : 'standard'); }
@@ -887,10 +891,16 @@ function makeEditable(key, base) {
   showBtn(); return wrap;
 }
 
+// detail may be an array: strings stay text, {k:'hotelNights',v:20} becomes a tappable number.
 function addLine(container, key, label, detail, base, color) {
   var row = document.createElement('div'); row.className = 'line-item';
   var left = document.createElement('div'); left.style.flex = '1';
-  left.innerHTML = '<div class="li-label" style="color:' + (color||'#e8dcc8') + '">' + escAttr(label) + '</div><div class="li-detail">' + escAttr(detail) + '</div>';
+  left.innerHTML = '<div class="li-label" style="color:' + (color||'#e8dcc8') + '">' + escAttr(label) + '</div><div class="li-detail"></div>';
+  var det = left.querySelector('.li-detail');
+  if (Array.isArray(detail)) detail.forEach(function (part) {
+    if (typeof part === 'string') { var sp = document.createElement('span'); sp.textContent = part; det.appendChild(sp); return; }
+    det.appendChild(schedChip(part.k, part.v, key));
+  }); else det.textContent = detail;
   row.appendChild(left);
   row.appendChild(makeEditable(key, base));
   container.appendChild(row);
@@ -928,7 +938,7 @@ function recalc() {
   var carCost = travelMode==='fly' ? P.carRate * P.carDays : 0;
   var hotelCost = P.hotelRate * P.nights * P.rooms;
   var flysCost = travelMode==='fly' ? 1200*crewSize : 0;
-  var fuelCost = travelMode==='fly' ? 25*days : 0;
+  var fuelCost = travelMode==='fly' ? P.fuelRate*P.fuelDays : 0;
   var mileCost = travelMode==='drive' ? miles*0.67*2 : 0;
 
   var costTotal =
@@ -965,6 +975,28 @@ function recalc() {
   flag.textContent=missing.length?'Rate missing: '+missing.join('; ')+'. Set rates before exporting.':'30% margin · 42.9% markup. Internal pricing check.'+(Object.keys(overrides).length?' Manual line overrides are retained. Review them after scope changes.':'');
   flag.className=missing.length?'rate-issues':'rate-ok';
   document.getElementById('scheduleSummary').textContent=P.wd+' workdays · '+P.travel+' travel · '+P.liftDays+' lift days · '+P.nights+' hotel nights x '+P.rooms+' room'+(P.rooms!==1?'s':'')+(Object.keys(sched).length?' (edited)':'');
+}
+
+function schedChip(k, v, lineKey) {
+  var b = document.createElement('button'); b.type = 'button';
+  b.className = 'sched-chip' + (sched[k] !== undefined ? ' edited' : ''); b.textContent = v; b.title = 'Tap to change';
+  b.addEventListener('click', function () {
+    var inp = document.createElement('input'); inp.type = 'number'; inp.inputMode = 'decimal'; inp.min = '0'; inp.step = 'any';
+    inp.className = 'sched-chip-input'; inp.value = v;
+    var done = false;
+    function commit() {
+      if (done) return; done = true;
+      var n = parseFloat(inp.value);
+      if (inp.value === '' || isNaN(n) || n < 0) delete sched[k]; else sched[k] = n;
+      delete overrides[lineKey];   // the line now follows its numbers
+      renderResults();
+      try { document.dispatchEvent(new Event('input')); } catch (e) {}
+    }
+    inp.addEventListener('blur', commit);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { done = true; renderResults(); } });
+    b.replaceWith(inp); inp.focus(); inp.select();
+  });
+  return b;
 }
 
 function buildSchedEditor() {
@@ -1044,7 +1076,7 @@ function renderResults() {
   var liftCost = P.liftRate*P.liftDays, carCost = travelMode==='fly' ? P.carRate*P.carDays : 0;
   var hotelCost = P.hotelRate*P.nights*P.rooms;
   var flysCost = travelMode==='fly'?1200*crewSize:0;
-  var fuelCost = travelMode==='fly'?25*days:0;
+  var fuelCost = travelMode==='fly'?P.fuelRate*P.fuelDays:0;
   var mileCost = travelMode==='drive'?miles*0.67*2:0;
 
   var costDiv = document.getElementById('res-costs'); costDiv.innerHTML = '';
@@ -1052,12 +1084,12 @@ function renderResults() {
   if (taz > 0) addLine(costDiv,'taz_hw','TAZ Chain & Hardware', taz+' fan'+(taz!==1?'s':'')+' x $170 (chain+links+eyebolts)', tazHw, '#f59e0b');
   if (elecFans > 0) addLine(costDiv,'elec','Electrical Material Allowance', elecFans+' fan'+(elecFans!==1?'s':'')+' x $700', elecCost, null);
   if (breakerQty > 0 && breakerCost > 0) addLine(costDiv,'breakers','Electrical Breakers', breakerQty+' breaker'+(breakerQty!==1?'s':'')+' x $'+breakerCost, breakerTotal, null);
-  addLine(costDiv,'lift','Scissor Lift Rental', P.liftDays+' days x $'+P.liftRate+'/day', liftCost, null);
-  if (travelMode==='fly') addLine(costDiv,'car','Rental Car', P.carDays+' days x $'+P.carRate+'/day', carCost, td.color);
-  addLine(costDiv,'hotel','Hotel', P.nights+' night'+(P.nights!==1?'s':'')+' x $'+P.hotelRate+' x '+P.rooms+' room'+(P.rooms!==1?'s':''), hotelCost, td.color);
+  addLine(costDiv,'lift','Scissor Lift Rental', [{k:'liftDays',v:P.liftDays},' days x $',{k:'liftRate',v:P.liftRate},'/day'], liftCost, null);
+  if (travelMode==='fly') addLine(costDiv,'car','Rental Car', [{k:'carDays',v:P.carDays},' days x $',{k:'carRate',v:P.carRate},'/day'], carCost, td.color);
+  addLine(costDiv,'hotel','Hotel', [{k:'hotelNights',v:P.nights},' night'+(P.nights!==1?'s':'')+' x $',{k:'hotelRate',v:P.hotelRate},' x ',{k:'rooms',v:P.rooms},' room'+(P.rooms!==1?'s':'')], hotelCost, td.color);
   if (travelMode==='fly') {
     addLine(costDiv,'flights','Round-Trip Flights','$1,200 x '+crewSize+' person'+(crewSize!==1?'s':''),flysCost,null);
-    addLine(costDiv,'fuel','Local Fuel',days+' days x $25/day',fuelCost,null);
+    addLine(costDiv,'fuel','Local Fuel',[{k:'fuelDays',v:P.fuelDays},' days x $',{k:'fuelRate',v:P.fuelRate},'/day'],fuelCost,null);
   }
   if (travelMode==='drive') addLine(costDiv,'mileage','Mileage',miles+' mi x 2 (RT) x $0.67',mileCost,null);
   for (var mci = 0; mci < customFans.length; mci++) {

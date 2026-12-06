@@ -81,5 +81,13 @@
   if(tool==='layout'){const btn=document.getElementById('mJobs');if(btn)btn.onclick=()=>location.assign(base.href+'#jobs');}
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
- if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',base)).catch(()=>{}));
+ if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',base)).then(reg=>{
+  let reloading=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloading)return;reloading=true;location.reload();});
+  const offer=()=>{if(!reg.waiting||!navigator.serviceWorker.controller||document.getElementById('fgUpdateBar'))return;
+   const b=document.createElement('button');b.id='fgUpdateBar';b.type='button';b.textContent='New version ready · Tap to update';
+   b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:99999;padding:12px 18px;border-radius:999px;border:0;background:#B4501E;color:#fff;font:700 15px -apple-system,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+   b.onclick=()=>{b.textContent='Updating…';reg.waiting&&reg.waiting.postMessage({type:'SKIP_WAITING'});setTimeout(()=>location.reload(),2500);};document.body.appendChild(b);};
+  offer();reg.addEventListener('updatefound',()=>{const w=reg.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed')offer();});});
+  reg.update().catch(()=>{});
+ }).catch(()=>{}));
 })();
