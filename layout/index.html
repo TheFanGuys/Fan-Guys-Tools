@@ -545,6 +545,13 @@ const DEV={
   panel480:{code:"480V",color:"#E0791B",stripes:["#6B3F1D","#E0791B","#E3C200"]},
   panel208:{code:"208V",color:"#2563EB",stripes:["#1A1A1A","#D32F2F","#2563EB"]}
 };
+// Vertical runs: wire travels overhead at the job's run height, then drops down the wall/column to each device.
+const DEV_MOUNT_H={fap:5,controller:5,keypad:5,panel480:6,panel208:6};
+const RUN_H_DEFAULT=30;
+function runH(){return (S&&S.runH>0)?S.runH:RUN_H_DEFAULT;}
+function devMountH(d){return d.mountH!=null&&d.mountH>=0?d.mountH:(DEV_MOUNT_H[d.type]??5);}
+function nodeDrop(ref){if(!ref||ref.kind!=="device")return 0;const d=S.devices.find(x=>x.id===ref.id);if(!d||d.fanId)return 0;return Math.max(0,runH()-devMountH(d));}
+function linkDrop(ln){if(ln.a.kind==="device"&&ln.b.kind==="device"&&ln.a.id===ln.b.id)return 0;return nodeDrop(ln.a)+nodeDrop(ln.b);}
 const WIRE={fa:{color:"#F43F5E",label:"FA wire",dash:[]},comm:{color:"#34D399",label:"Comm wire",dash:[9,5]}};
 let saveTimer=null;
 let persistenceReady=false;
@@ -1153,6 +1160,7 @@ function drawScene(c, tx, fanR, dpr, live){
     strokeRouteHops(c, sp, hopC, fanR+9*dpr);
     // run footage on the line (skip zero-length / under-fan runs)
     {let ft=0,bi=-1,bl=0;for(let k=1;k<rt.length;k++){ft+=Math.hypot(rt[k][0]-rt[k-1][0],rt[k][1]-rt[k-1][1]);const L=Math.hypot(sp[k][0]-sp[k-1][0],sp[k][1]-sp[k-1][1]);if(L>bl){bl=L;bi=k;}}
+     ft+=linkDrop(ln);
      if(ft>=1&&bi>0&&bl>=34*dpr){const mx=(sp[bi][0]+sp[bi-1][0])/2,my=(sp[bi][1]+sp[bi-1][1])/2,txt=Math.round(ft)+"\u2032";
       c.setLineDash([]);c.font=`700 ${10.5*dpr}px -apple-system,sans-serif`;c.textAlign="center";c.textBaseline="middle";const tw=c.measureText(txt).width;
       c.fillStyle="rgba(10,13,18,.85)";roundRect(c,mx-tw/2-5*dpr,my-8*dpr,tw+10*dpr,16*dpr,5*dpr);c.fill();c.fillStyle=wr.color;c.fillText(txt,mx,my+0.5*dpr);}}
@@ -1610,6 +1618,7 @@ function renderSelBar(){
     hintSpan(nodeName({kind:"device",id:o.id}));
     mkBtn("Wire","",()=>startWireFrom({kind:"device",id:o.id}));
     mkBtn("Label","",()=>editDevice(o));
+    if(!o.fanId){mkBtn("Height "+devMountH(o)+"′","",()=>editDeviceHeight(o));mkBtn("Run ht "+runH()+"′","",editRunH);}
     mkBtn("Delete","danger",()=>{pushHistory();removeLinksFor("device",o.id);S.devices=S.devices.filter(x=>x.id!==o.id);sel=null;refreshCtx();render();updateScope();});
   } else if(sel.kind==="link"){
     const wr=WIRE[o.type]||WIRE.fa;
@@ -1643,6 +1652,8 @@ function renderSelBar(){
   }
 }
 function startWireFrom(ref){sel=null;setTool("wire");wireFrom=ref;refreshCtx();render();}
+function editRunH(){uiPrompt("Height the wire runs at, overhead (ft)",String(runH()),v=>{const n=parseFloat(v);if(!(n>0))return;pushHistory();S.runH=n;render();updateScope();scheduleSave();});}
+function editDeviceHeight(d){uiPrompt((DEV[d.type]||{}).code+" mounted at (ft off floor)",String(devMountH(d)),v=>{const n=parseFloat(v);if(!(n>=0))return;pushHistory();d.mountH=n;render();updateScope();scheduleSave();});}
 function editDevice(d){uiPrompt("Device label",d.label||"",v=>{pushHistory();d.label=v||DEV[d.type].code;render();scheduleSave();});}
 function openRack(r){
   sel={kind:"rack",id:r.id};refreshCtx();render();
@@ -1987,14 +1998,18 @@ addEventListener("resize",()=>{ if(document.getElementById("wizardSheet").classL
 
 /* ---------- scope ---------- */
 document.getElementById("scopeHead").addEventListener("click",()=>document.getElementById("scope").classList.toggle("closed"));
+function nodeOf(ref){return ref&&ref.kind==='device'?S.devices.find(x=>x.id===ref.id):null;}
 function wireEstimate(){
-  let fa=0,comm=0,faN=0,coN=0;
+  let fa=0,comm=0,faN=0,coN=0,faV=0,coV=0;
   for(const ln of S.links){const a=nodeCenter(ln.a),b=nodeCenter(ln.b);if(!a||!b)continue;
     const route=linkRoutePts(ln);if(!route)continue;
-    let m=0;for(let i=1;i<route.length;i++)m+=Math.hypot(route[i][0]-route[i-1][0],route[i][1]-route[i-1][1]); // drawn route, feet; vertical drops excluded
-    if(ln.type==="comm"){comm+=m;coN++;}else{fa+=m;faN++;}}
-  const slack=1.15;
-  return {faN,coN,faFt:Math.round(fa),coFt:Math.round(comm),faEst:Math.round(fa*slack),coEst:Math.round(comm*slack)};
+    let m=0;for(let i=1;i<route.length;i++)m+=Math.hypot(route[i][0]-route[i-1][0],route[i][1]-route[i-1][1]); // drawn route, feet
+    if(m<0.5&&ln.a.kind!==ln.b.kind&&(nodeOf(ln.a)?.fanId||nodeOf(ln.b)?.fanId))continue; // under-fan device: no run
+    const v=linkDrop(ln);   // up the wall/column at each device end
+    if(ln.type==="comm"){comm+=m;coV+=v;coN++;}else{fa+=m;faV+=v;faN++;}}
+  const slack=1.15; // slack on the horizontal route; verticals counted straight
+  return {faN,coN,faFt:Math.round(fa+faV),coFt:Math.round(comm+coV),faVert:Math.round(faV),coVert:Math.round(coV),
+    faEst:Math.round(fa*slack+faV),coEst:Math.round(comm*slack+coV)};
 }
 function updateScope(){
   const body=document.getElementById("scopeBody");body.innerHTML="";
@@ -2012,8 +2027,9 @@ function updateScope(){
   const chains=Object.keys(chainGroups()).length;
   if(chains)addPill(body,"⛓ Chains <b>"+chains+"</b>");
   const we=wireEstimate();
-  if(we.faN)addPill(body,wline(WIRE.fa.color)+"FA <b>"+we.faN+"</b> · ≈"+we.faEst.toLocaleString()+" ft (route +15%)");
-  if(we.coN)addPill(body,wline(WIRE.comm.color)+"Comm <b>"+we.coN+"</b> · ≈"+we.coEst.toLocaleString()+" ft (route +15%)");
+  if(we.faN)addPill(body,wline(WIRE.fa.color)+"FA <b>"+we.faN+"</b> · ≈"+we.faEst.toLocaleString()+" ft"+(we.faVert?" (incl. "+we.faVert+" ft up walls/columns)":""));
+  if(we.coN)addPill(body,wline(WIRE.comm.color)+"Comm <b>"+we.coN+"</b> · ≈"+we.coEst.toLocaleString()+" ft"+(we.coVert?" (incl. "+we.coVert+" ft up walls/columns)":""));
+  if(we.faN||we.coN){const rp=document.createElement("div");rp.className="pill";rp.style.cursor="pointer";rp.innerHTML="↕ Wire runs at <b>"+runH()+" ft</b> ✎";rp.onclick=editRunH;body.appendChild(rp);}
   if(S.devices.length)addPill(body,"▢ Devices <b>"+S.devices.length+"</b>");
   if(S.racking.length)addPill(body,"▦ Racking <b>"+S.racking.length+"</b>");
 }
@@ -2134,7 +2150,7 @@ function fitAll(){
 function scheduleSave(){if(!persistenceReady||VIEWONLY)return;const status=document.getElementById('layoutSaveStatus');if(status)status.textContent='Saving…';clearTimeout(saveTimer);saveTimer=setTimeout(saveAll,300);}
 function readStore(){if(!storageOK)return memStore;try{return JSON.parse(FGTStore.getItem(LS_KEY))||{current:null,jobs:{}};}catch(e){return memStore;}}
 function writeStore(o){if(!storageOK){memStore=o;return true;}try{FGTStore.setItem(LS_KEY,JSON.stringify(o));return true;}catch(e){return false;}}
-function snapshot(){return{job:S.job,bg:S.bg,rooms:S.rooms,walls:S.walls,fans:S.fans,columns:S.columns,racking:S.racking,devices:S.devices,links:S.links,taps:S.taps,bayGrid:S.bayGrid,brands:S.brands,nextNum:S.nextNum,view,visibility:layerVisible,viewOptions:{showChains,showDims,showBayGrid,showColOffsets}};}
+function snapshot(){return{job:S.job,bg:S.bg,rooms:S.rooms,walls:S.walls,fans:S.fans,columns:S.columns,racking:S.racking,devices:S.devices,links:S.links,taps:S.taps,bayGrid:S.bayGrid,brands:S.brands,nextNum:S.nextNum,runH:S.runH||null,view,visibility:layerVisible,viewOptions:{showChains,showDims,showBayGrid,showColOffsets}};}
 function saveAll(){
   if(VIEWONLY||!persistenceReady)return false;
   clearTimeout(saveTimer);saveTimer=null;
@@ -2151,7 +2167,7 @@ function loadSnap(s){
   layerVisible=Object.assign(Object.fromEntries(Object.keys(LAYER_NAMES).map(k=>[k,true])),s.visibility||{});
   const opts=s.viewOptions||{};showChains=opts.showChains!==false;showDims=opts.showDims!==false;showBayGrid=opts.showBayGrid!==false;showColOffsets=!!opts.showColOffsets;updateViewLabels();updateLayersUI();
   S={job:s.job,bg:s.bg||null,rooms:s.rooms||[],walls:s.walls||[],fans:s.fans||[],columns:s.columns||[],racking:s.racking||[],devices:s.devices||[],links:s.links||[],taps:s.taps||[],bayGrid:s.bayGrid||null,
-     brands:s.brands||JSON.parse(JSON.stringify(DEFAULT_BRANDS)),nextNum:s.nextNum||1};
+     brands:s.brands||JSON.parse(JSON.stringify(DEFAULT_BRANDS)),nextNum:s.nextNum||1,runH:s.runH||null};
   view=s.view||{x:innerWidth/2,y:innerHeight/2,scale:1};undoStack=[];redoStack=[];sel=null;refreshUndo();
   document.getElementById("jobName").textContent=S.job;updatePhotoMenu();
   loadBg(()=>render());render();updateScope();refreshFanSwatch();refreshCtx();
@@ -2576,7 +2592,7 @@ function makeSheet(dpi){
     const we=wireEstimate();
     if(faW){row("FA wire runs",faW,"#F87186");row("FA wire length","≈ "+we.faEst.toLocaleString()+" ft","#F87186");}
     if(coW){row("Comm runs",coW,"#34D399");row("Comm length","≈ "+we.coEst.toLocaleString()+" ft","#34D399");}
-    if(faW||coW)row("Routing","drawn route +15%","#9aa6b8");
+    if(faW||coW)row("Routing","drawn route +15%, plus drops from "+runH()+" ft run height to each device","#9aa6b8");
     if(p480)row("480V panels",p480,"#E0791B"); if(p208)row("120/208V panels",p208,"#5B8CF5");
     if(fapN)row("Fire-alarm panels",fapN); if(ctl)row("Master controllers",ctl); if(kp)row("Keypads",kp);
   }
