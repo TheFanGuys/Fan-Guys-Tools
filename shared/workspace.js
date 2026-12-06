@@ -81,7 +81,11 @@
   if(tool==='layout'){const btn=document.getElementById('mJobs');if(btn)btn.onclick=()=>location.assign(base.href+'#jobs');}
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
- if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',base)).then(reg=>{
+ // A tool page brought back from the phone's page cache can still be showing the last project.
+// If the project changed meanwhile, reload so the form shows (and saves to) the right one.
+(function(){const loadedId=(window.FGTStore&&FGTStore.current())?.id;const check=()=>{try{const now=FGTStore.current()?.id;if(loadedId&&now&&now!==loadedId)location.reload();}catch(e){}};
+ window.addEventListener('pageshow',e=>{if(e.persisted)check();});document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});})();
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('sw.js',base)).then(reg=>{
   let reloading=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloading)return;reloading=true;location.reload();});
   const offer=()=>{if(!reg.waiting||!navigator.serviceWorker.controller||document.getElementById('fgUpdateBar'))return;
    const b=document.createElement('button');b.id='fgUpdateBar';b.type='button';b.textContent='New version ready · Tap to update';
