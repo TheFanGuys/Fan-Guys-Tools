@@ -14,4 +14,8 @@ test('Custom names cannot break attribute or summary HTML',()=>{assert.equal(js(
 test('Override snapshot restores after a full page-engine reconstruction',()=>{reset();js('qtyByType.turnkey.ztech=1;overrides={hotel:123,elec:0};');vm.runInContext(scripts[1],ctx); // Install real autosave/restore closure.
 // pagehide callback is source-covered; generate actual snapshot body from the closure for the fixture.
 const snapBody=scripts[1].match(/function snapshot\(\) \{([\s\S]*?)\n  \}/)[1];const snapshot=js('(function(){'+snapBody+'})()');raw.set('fg_estimator_autosave_v1',JSON.stringify(snapshot));js('overrides={};qtyByType.turnkey.ztech=0;');vm.runInContext(scripts[1],ctx);assert.equal(js('overrides.hotel'),123);assert.equal(js('overrides.elec'),0);assert.equal(js('qtyByType.turnkey.ztech'),1);});
+test('Hotel nights, days and rates can be adjusted; blank goes back to automatic',()=>{reset();js('qtyByType.turnkey.ztech=1;sched={};recalc()');const auto=js('plan()');const base=get('t-combined').textContent;
+ js('sched={hotelNights:5,hotelRate:150};recalc()');const p=js('plan()');assert.equal(p.nights,5);assert.equal(p.hotelRate,150);assert.notEqual(get('t-combined').textContent,base);
+ js('sched={workDays:auto_wd_plus2};'.replace('auto_wd_plus2',String(auto.wd+2))+'recalc()');const q=js('plan()');assert.equal(q.days,auto.days+2);assert.equal(q.nights,auto.nights+2);assert.equal(q.liftDays,auto.liftDays+2);
+ js('sched={};recalc()');assert.equal(get('t-combined').textContent,base);});
 fs.writeFileSync(path.join(__dirname,'estimate-engine-results.json'),JSON.stringify({passed:passed.length,tests:passed},null,2));console.log(passed.length+' estimating checks passed.');

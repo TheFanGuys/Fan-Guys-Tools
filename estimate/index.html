@@ -118,6 +118,14 @@
     .ev-btn:hover { border-color: #f59e0b; color: #f59e0b; }
     .ev-input { width: 90px; text-align: right; background: rgba(245,158,11,0.12); border: 1px solid #f59e0b; border-radius: 4px; color: #f59e0b; font-family: 'Barlow Condensed', sans-serif; font-size: 1.05rem; font-weight: 700; padding: .15rem .4rem; outline: none; flex-shrink: 0; }
 
+    .sched-edit { margin: .5rem 0 .75rem; padding: .75rem; border: 1px solid rgba(245,158,11,.35); border-radius: 10px; }
+    .sched-edit h4 { margin: 0 0 .5rem; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: #f59e0b; }
+    .sched-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem .75rem; }
+    .sched-grid label { display: flex; flex-direction: column; font-size: .75rem; color: #9ca3af; gap: .2rem; }
+    .sched-grid input { font-size: 16px; padding: .45rem .5rem; border-radius: 6px; border: 1px solid #374151; background: rgba(255,255,255,.04); color: inherit; }
+    .sched-grid input.edited { border-color: #f59e0b; color: #f59e0b; }
+    .sched-note { font-size: .7rem; color: #6b7280; margin-top: .5rem; }
+    @media print { .sched-edit { display: none !important; } }
     #reset-edits-row { text-align: right; margin-bottom: .75rem; display: none; }
     #reset-edits { background: none; border: none; color: #6b7280; font-family: 'Barlow', sans-serif; font-size: .75rem; cursor: pointer; text-decoration: underline; padding: 0; }
 
@@ -294,6 +302,7 @@
       <div class="edit-hint">Click any amount to edit</div>
       <div id="res-costs"></div>
     </div>
+    <div id="sched-edit" class="sched-edit"></div>
     <div id="reset-edits-row"><button id="reset-edits">Reset all edits</button></div>
     <div class="card totals-card">
       <div class="total-row"><span class="total-lbl">Labor Total</span><span class="total-val amber" id="t-labor"></span></div>
@@ -418,6 +427,21 @@ var manualTier = null;
 var locationInfo = null; // { city, state, tier, hotel }
 var zipLoading = false;
 var overrides = {};
+// Schedule edits: blank = automatic. Lets the field adjust days, hotel nights and rates without touching line totals.
+var sched = {};
+function plan() {
+  var td = getTierData(), fans = totalFans();
+  var pick = function (k, auto) { var v = sched[k]; return (v === undefined || v === null || v === '' || isNaN(v)) ? auto : Number(v); };
+  var wd = pick('workDays', calcWorkDays());
+  var travel = pick('travelDays', 2);
+  var days = fans === 0 ? 0 : wd + travel;
+  var nights = pick('hotelNights', Math.max(0, days - 1));
+  return { wd: wd, travel: travel, days: days, nights: nights,
+    rooms: pick('rooms', crewSize),
+    liftDays: pick('liftDays', days), carDays: pick('carDays', days),
+    hotelRate: pick('hotelRate', td.hotel), carRate: pick('carRate', td.car),
+    liftRate: pick('liftRate', 250), td: td };
+}
 
 function getTier() { return manualTier || (locationInfo ? locationInfo.tier : 'standard'); }
 function getTierData() {
@@ -899,9 +923,10 @@ function recalc() {
   }
   var elecCost = elecFans * 700;
   var breakerTotal = breakerQty * breakerCost;
-  var liftCost = 250 * days;
-  var carCost = travelMode==='fly' ? td.car * days : 0;
-  var hotelCost = td.hotel * (days-1) * crewSize;
+  var P = plan(); days = P.days; wd = P.wd;
+  var liftCost = P.liftRate * P.liftDays;
+  var carCost = travelMode==='fly' ? P.carRate * P.carDays : 0;
+  var hotelCost = P.hotelRate * P.nights * P.rooms;
   var flysCost = travelMode==='fly' ? 1200*crewSize : 0;
   var fuelCost = travelMode==='fly' ? 25*days : 0;
   var mileCost = travelMode==='drive' ? miles*0.67*2 : 0;
@@ -939,7 +964,31 @@ function recalc() {
   var flag=document.getElementById('rateIssues');
   flag.textContent=missing.length?'Rate missing: '+missing.join('; ')+'. Set rates before exporting.':'30% margin · 42.9% markup. Internal pricing check.'+(Object.keys(overrides).length?' Manual line overrides are retained. Review them after scope changes.':'');
   flag.className=missing.length?'rate-issues':'rate-ok';
-  document.getElementById('scheduleSummary').textContent=wd+' workdays · '+days+' rental days · '+Math.max(0,days-1)+' hotel nights per person';
+  document.getElementById('scheduleSummary').textContent=P.wd+' workdays · '+P.travel+' travel · '+P.liftDays+' lift days · '+P.nights+' hotel nights x '+P.rooms+' room'+(P.rooms!==1?'s':'')+(Object.keys(sched).length?' (edited)':'');
+}
+
+function buildSchedEditor() {
+  var box = document.getElementById('sched-edit'); if (!box) return;
+  var P = plan();
+  var autoP = (function(){ var keep = sched; sched = {}; var a = plan(); sched = keep; return a; })();
+  var fields = [['workDays','Work days','wd'],['travelDays','Travel days','travel'],['hotelNights','Hotel nights','nights'],['rooms','Hotel rooms','rooms'],
+    ['hotelRate','Hotel $/night','hotelRate'],['liftDays','Lift days','liftDays'],['liftRate','Lift $/day','liftRate']];
+  if (travelMode === 'fly') fields.push(['carDays','Car days','carDays'],['carRate','Car $/day','carRate']);
+  box.innerHTML = '<h4>Schedule &amp; rates</h4><div class="sched-grid"></div><div class="sched-note">Blank = automatic (shown in grey). Changing work or travel days updates the nights and rental days unless you set those too.</div>';
+  var grid = box.querySelector('.sched-grid');
+  fields.forEach(function (f) {
+    var lab = document.createElement('label'); lab.textContent = f[1];
+    var inp = document.createElement('input'); inp.type = 'number'; inp.inputMode = 'decimal'; inp.min = '0'; inp.step = 'any';
+    inp.placeholder = String(autoP[f[2]]);
+    if (sched[f[0]] !== undefined) { inp.value = sched[f[0]]; inp.classList.add('edited'); }
+    inp.addEventListener('change', function () {
+      var v = parseFloat(inp.value);
+      if (inp.value === '' || isNaN(v) || v < 0) delete sched[f[0]]; else sched[f[0]] = v;
+      ['lift','car','hotel','fuel'].forEach(function (k) { delete overrides[k]; });  // schedule now drives these lines
+      renderResults();
+    });
+    lab.appendChild(inp); grid.appendChild(lab);
+  });
 }
 
 // Render results
@@ -959,7 +1008,9 @@ function renderResults() {
     if ((cf.qty||0) > 0) parts.push(cf.qty + 'x ' + (cf.name||'Custom Fan '+(ci+1)));
   }
 
+  days = plan().days;
   document.getElementById('res-desc').textContent = (mixed ? 'Mixed Install' : INSTALL_LBL[used[0] || installType]) + ' · ' + fans + ' fan' + (fans!==1?'s':'') + ' · ' + crewSize + ' person' + (crewSize!==1?'s':'') + ' · ' + days + ' days';
+  buildSchedEditor();
   document.getElementById('res-fans').textContent = parts.join(', ');
   var cityEl = document.getElementById('res-city');
   cityEl.innerHTML = locationInfo
@@ -989,8 +1040,9 @@ function renderResults() {
   }
   var elecCost = elecFans * 700;
   var breakerTotal = breakerQty * breakerCost;
-  var liftCost = 250*days, carCost = travelMode==='fly' ? td.car*days : 0;
-  var hotelCost = td.hotel*(days-1)*crewSize;
+  var P = plan(); days = P.days;
+  var liftCost = P.liftRate*P.liftDays, carCost = travelMode==='fly' ? P.carRate*P.carDays : 0;
+  var hotelCost = P.hotelRate*P.nights*P.rooms;
   var flysCost = travelMode==='fly'?1200*crewSize:0;
   var fuelCost = travelMode==='fly'?25*days:0;
   var mileCost = travelMode==='drive'?miles*0.67*2:0;
@@ -1000,9 +1052,9 @@ function renderResults() {
   if (taz > 0) addLine(costDiv,'taz_hw','TAZ Chain & Hardware', taz+' fan'+(taz!==1?'s':'')+' x $170 (chain+links+eyebolts)', tazHw, '#f59e0b');
   if (elecFans > 0) addLine(costDiv,'elec','Electrical Material Allowance', elecFans+' fan'+(elecFans!==1?'s':'')+' x $700', elecCost, null);
   if (breakerQty > 0 && breakerCost > 0) addLine(costDiv,'breakers','Electrical Breakers', breakerQty+' breaker'+(breakerQty!==1?'s':'')+' x $'+breakerCost, breakerTotal, null);
-  addLine(costDiv,'lift','Scissor Lift Rental', days+' days x $250/day', liftCost, null);
-  if (travelMode==='fly') addLine(costDiv,'car','Rental Car', days+' days x $'+td.car+'/day', carCost, td.color);
-  addLine(costDiv,'hotel','Hotel', (days-1)+' night'+(days-1!==1?'s':'')+' x $'+td.hotel+' x '+crewSize+' person'+(crewSize!==1?'s':''), hotelCost, td.color);
+  addLine(costDiv,'lift','Scissor Lift Rental', P.liftDays+' days x $'+P.liftRate+'/day', liftCost, null);
+  if (travelMode==='fly') addLine(costDiv,'car','Rental Car', P.carDays+' days x $'+P.carRate+'/day', carCost, td.color);
+  addLine(costDiv,'hotel','Hotel', P.nights+' night'+(P.nights!==1?'s':'')+' x $'+P.hotelRate+' x '+P.rooms+' room'+(P.rooms!==1?'s':''), hotelCost, td.color);
   if (travelMode==='fly') {
     addLine(costDiv,'flights','Round-Trip Flights','$1,200 x '+crewSize+' person'+(crewSize!==1?'s':''),flysCost,null);
     addLine(costDiv,'fuel','Local Fuel',days+' days x $25/day',fuelCost,null);
@@ -1018,7 +1070,7 @@ function renderResults() {
     if ((mc.amount||0) > 0) addLine(costDiv,'misc_'+mc.id, mc.name || 'Miscellaneous', 'Misc cost', mc.amount, null);
   }
 
-  document.getElementById('reset-edits-row').style.display = Object.keys(overrides).length?'block':'none';
+  document.getElementById('reset-edits-row').style.display = (Object.keys(overrides).length||Object.keys(sched).length)?'block':'none';
   recalc();
 
   var res = document.getElementById('results');
@@ -1090,7 +1142,7 @@ document.getElementById('calc-btn').addEventListener('click', function() {
   renderResults();
 });
 
-document.getElementById('reset-edits').addEventListener('click', function() { overrides = {}; renderResults(); });
+document.getElementById('reset-edits').addEventListener('click', function() { overrides = {}; sched = {}; renderResults(); });
 document.getElementById('new-btn').addEventListener('click', resetAll);
 document.getElementById('print-btn').addEventListener('click', function() { if (window.FGTEstimatePDF) FGTEstimatePDF.save(); else window.print(); });
 
@@ -1129,7 +1181,7 @@ document.getElementById('add-misc-btn').addEventListener('click', function () {
   var KEY = 'fg_estimator_autosave_v1';
   function snapshot() {
     return {
-      overrides: overrides, installType: installType, qtyByType: qtyByType, miscCosts: miscCosts, customFans: customFans, steelMode: steelMode,
+      overrides: overrides, sched: sched, installType: installType, qtyByType: qtyByType, miscCosts: miscCosts, customFans: customFans, steelMode: steelMode,
       crewSize: crewSize, travelMode: travelMode, miles: miles, breakerQty: breakerQty,
       breakerCost: breakerCost, manualTier: manualTier, locationInfo: locationInfo,
       zip: document.getElementById('zip').value,
@@ -1151,6 +1203,7 @@ document.getElementById('add-misc-btn').addEventListener('click', function () {
     var d; try { d = JSON.parse(FGTStore.getItem(KEY)); } catch (e) { return; }
     if (!d) return;
     overrides = d.overrides && typeof d.overrides==='object' ? d.overrides : {};
+    sched = d.sched && typeof d.sched==='object' ? d.sched : {};
     installType = d.installType || 'turnkey';
     if (d.qtyByType) {
       TYPES.forEach(function (t) { qtyByType[t] = Object.assign(emptyQtys(), d.qtyByType[t] || {}); });
