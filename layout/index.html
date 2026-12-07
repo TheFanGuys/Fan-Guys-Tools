@@ -182,19 +182,69 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
 <link rel="stylesheet" href="../shared/workspace.css">
 
 <script src="../shared/workspace.js" defer></script>
-<link rel="stylesheet" href="../shared/rebrand.css"></head>
+<link rel="stylesheet" href="../shared/rebrand.css">
+<style>
+/* ---- start flow (new / open project, details, how to build) ---- */
+#flow{position:fixed;inset:0;z-index:2400;background:var(--bg,#0E1117);overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 24px)}
+#flow[hidden]{display:none}
+#flow .ftop{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+#flow .ftop a,#flow .ftop button{height:42px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:700 14px inherit;display:inline-flex;align-items:center;text-decoration:none}
+#flow .ftop .step{margin-left:auto;color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+#flow h2{margin:4px 0 6px;font-size:26px;line-height:1.15}
+#flow p.lead{margin:0 0 20px;color:var(--muted);font-size:15px;line-height:1.4}
+#flow .big{display:block;width:100%;text-align:left;padding:18px 18px;margin:0 0 12px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:18px;font-weight:800}
+#flow .big small{display:block;margin-top:4px;font-size:13px;font-weight:500;color:var(--muted)}
+#flow .big.primary{background:var(--amber);border-color:var(--amber);color:#231200}
+#flow .big.primary small{color:#3b2306}
+#flow .grp{margin:18px 0 8px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+#flow .tri{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#flow .tri button{height:84px;border-radius:14px;border:1px solid var(--amber);background:var(--panel2);color:var(--text);font-size:14px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+#flow .tri button i{font-style:normal;font-size:24px}
+#flow label.fl{display:block;margin:0 0 12px;font-size:12px;font-weight:700;color:var(--muted)}
+#flow label.fl input{display:block;width:100%;margin-top:5px;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:17px;padding:0 12px}
+#flow .two{display:grid;grid-template-columns:1.4fr .7fr 1fr;gap:8px}
+#flow .namebox{margin:4px 0 16px;padding:12px 14px;border-radius:12px;background:#0b0e13;border:1px dashed var(--line)}
+#flow .namebox small{display:block;color:var(--muted);font-size:12px;font-weight:700}
+#flow .namebox b{font-size:18px}
+#flow .namebox button{margin-left:8px;background:none;border:0;color:var(--amber);font-weight:700;text-decoration:underline;font-size:14px}
+#flow .row2{display:flex;gap:10px;margin-top:8px}#flow .row2>*{flex:1}
+#flow .pj{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;margin:0 0 10px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text)}
+#flow .pj b{display:block;font-size:16px}#flow .pj small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+#flow .pj span.go{margin-left:auto;color:var(--amber);font-weight:800}
+#flow .warn{padding:12px;border-radius:10px;background:#3a2a10;color:#ffce8a;font-size:14px;margin:0 0 12px}
+#flow .link{display:block;margin:14px auto 0;background:none;border:0;color:var(--muted);text-decoration:underline;font-size:14px}
+/* ---- mode bar: shows what tool is active, with one way out ---- */
+#modeBar{position:fixed;left:8px;right:8px;top:120px;z-index:9;display:none;align-items:center;gap:10px;padding:8px 8px 8px 12px;border-radius:12px;background:var(--amber);color:#231200;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+#modeBar.show{display:flex}
+#modeBar .txt{flex:1;line-height:1.2}#modeBar b{display:block;font-size:15px}#modeBar small{display:block;font-size:12px;font-weight:600;opacity:.85}
+#modeBar button{flex:0 0 auto;height:44px;padding:0 16px;border-radius:10px;border:0;background:#231200;color:#fff;font-weight:800;font-size:15px}
+#shellBar{display:none!important}
+#gpsDone,#rotDone,#bgDone{display:none!important}
+/* ---- quiet status: only show problems; PDF status sits above the bottom bar ---- */
+body[data-tool=layout] #layoutSaveStatus{display:none!important}
+body[data-tool=layout] #layoutSaveStatus.fail{display:block!important;color:#ff9a9a;border-color:#5b2020}
+#layoutExportStatus:not(:empty){top:auto!important;left:50%!important;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 140px)!important;z-index:9!important;font-size:13px!important;padding:10px 14px!important;border-radius:10px!important;max-width:90%}
+#layoutExportStatus a{margin-left:8px}
+body[data-tool=layout] .bar .job{overflow:hidden;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--panel2)}
+body[data-tool=layout] .bar .job .name{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-tool=layout] .bar .job .name::after{content:" ⌄";color:var(--muted)}
+body[data-tool=layout] #jobsBtn{display:none}
+body.shared .bar .job .name::after{content:""}
+</style></head>
 <body>
 <canvas id="cv" aria-label="Layout drawing canvas. Use Add to place objects; Move to select and drag."></canvas><div id="layoutSaveStatus" role="status">On this device</div><div id="layoutExportStatus" role="status"></div>
 
 <div class="bar">
   <button class="iconbtn" id="jobsBtn">Plans</button>
-  <div class="job" id="jobTap"><span class="lbl">Job site</span><span class="name" id="jobName">Untitled job</span></div>
+  <div class="job" id="jobTap" role="button" aria-label="Layouts in this project"><span class="lbl">Layout</span><span class="name" id="jobName">Untitled job</span></div>
   <button class="iconbtn" id="undoBtn" disabled>↶</button>
   <button class="iconbtn" id="redoBtn" disabled>↷</button>
   <button class="iconbtn" id="view3dBtn" aria-label="3D view">3D</button>
   <button class="iconbtn" id="menuBtn">•••</button>
 </div>
 
+<div id="flow" hidden role="dialog" aria-modal="true" aria-label="Start Layout"></div>
+<div id="modeBar" role="status"><div class="txt"><b id="modeName"></b><small id="modeHint"></small></div><button id="modeDone" type="button">Done ✓</button></div>
 <div id="banner"></div>
 <div id="colReadout"></div>
 <div id="shellBar">
@@ -213,11 +263,11 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
 <div id="ctx"><div id="ctxInner"></div></div>
 
 <div id="dock">
-  <button class="tool active" data-tool="pan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>Move</button>
+  <button class="tool active" data-tool="pan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 8-6 1.5L10 19z"/></svg>Select</button>
   <button class="tool" id="tFan" data-tool="fan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10C11 6 12 3 14 3s2 4-2 7M14 12c4-1 7 0 7 2s-4 2-7-2M12 14c1 4 0 7-2 7s-2-4 2-7M10 12c-4 1-7 0-7-2s4-2 7 2"/></svg>Fan</button>
   <button class="tool" data-tool="wire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h6V6h4"/></svg>Wire</button>
-  <button class="tool" data-tool="wall"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V8l8-4 8 4v12"/></svg>Wall</button>
-  <button class="tool" id="addBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add</button>
+  <button class="tool" id="devBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Devices</button>
+  <button class="tool" id="bldgBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-5 9 5v12"/><path d="M9 21v-6h6v6"/></svg>Building</button>
   <button class="tool" id="tLayers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg>Layers</button>
 </div>
 
@@ -242,8 +292,8 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
   <div id="gpsAccBox"><span id="gpsAccDot"></span><span id="gpsAccText">Getting GPS…</span><button class="iconbtn" id="gpsReset" style="margin-left:auto;">Reset origin</button></div>
   <div id="gpsBrandRow"></div>
   <button class="btn primary" id="gpsDrop" style="height:62px;font-size:18px;">⊕  Drop fan here</button>
-  <div style="margin-top:10px;"><button class="btn" id="gpsDone">Done</button></div>
-  <p class="hint" style="margin-top:10px;">Stand under a fan and tap Drop. Uses your phone GPS — best near open doors or outdoors; a metal roof weakens it, so watch the ± reading. The faint ring on each fan shows how far off it might be. For tight indoor work, a Google Maps satellite screenshot loaded as a Photo is more accurate.</p>
+  <div style="margin-top:10px;"><button class="btn" id="gpsClose" style="display:none">Close the outline (join to first corner)</button><button class="btn" id="gpsDone">Done</button></div>
+  <p class="hint" id="gpsHint" style="margin-top:10px;">Stand under a fan and tap Drop. Uses your phone GPS — best near open doors or outdoors; a metal roof weakens it, so watch the ± reading. The faint ring on each fan shows how far off it might be. For tight indoor work, a Google Maps satellite screenshot loaded as a Photo is more accurate.</p>
 </div>
 
 <div id="rotpanel">
@@ -288,21 +338,9 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
 <div class="scrim" id="jobsScrim"></div>
 <div class="sheet" id="jobsSheet">
   <div class="grab"></div>
-  <h3>Plans for this project</h3>
-  <div class="field"><button class="btn primary" id="newJob">+ New plan</button></div>
+  <h3>Layouts in this project</h3>
+  <div class="field"><button class="btn primary" id="newJob">+ New building / plan</button></div>
   <div class="list" id="jobsList"></div>
-</div>
-
-<!-- Start a plan sheet -->
-<div class="scrim" id="startScrim"></div>
-<div class="sheet" id="startSheet" inert aria-hidden="true">
-  <div class="grab"></div>
-  <h3>How do you want to start?</h3>
-  <div class="field"><button class="btn primary" id="stPrint">From the job print (PDF or photo)</button></div>
-  <p class="hint">Finds colored fan symbols and walls on the print and builds the plan to scale.</p>
-  <div class="field"><button class="btn" id="stDraw">Draw it myself</button></div>
-  <div class="field"><button class="btn" id="stSize">From building size or address</button></div>
-  <button class="btn" id="stLater" style="margin-top:6px">Blank plan</button>
 </div>
 
 <!-- Menu sheet -->
@@ -315,7 +353,7 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
   <div class="field"><button class="btn" id="mCsv">Fan schedule (CSV)</button></div>
   <div class="mhead">This plan</div>
   <div class="row"><button class="btn" id="mPrint">Job print…</button><button class="btn" id="mAutoFans">Auto-place fans…</button></div>
-  <div class="row"><button class="btn" id="mShell">Building outline…</button><button class="btn" id="mRotate">Rotate</button></div>
+  <div class="row"><button class="btn" id="mProject">Project details…</button><button class="btn" id="mRotate">Rotate</button></div>
   <div class="row"><button class="btn" id="mRename">Rename</button><button class="btn" id="mBrands">Brands</button></div>
   <button class="btn" id="mPhoto" style="display:none;margin-bottom:10px">Adjust print / photo &amp; scale</button>
   <div class="row"><button class="btn" id="mTidy">Remove strays…</button><button class="btn danger" id="mClear">Clear plan</button></div>
@@ -330,7 +368,7 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
     <span><span class="ring" style="border-color:var(--warn)"></span>Maybe FA</span>
     <span>Dashed = relocate</span>
   </div>
-  <p class="hint" style="margin-top:14px;text-align:center;opacity:.7;">Build 2026.12.07 · Simpler layout</p>
+  <p class="hint" style="margin-top:14px;text-align:center;opacity:.7;">Build 2026.12.07b · Start flow + tool bar</p>
 </div>
 
 <!-- Help & tour wizard (live guide, pinned top) -->
@@ -377,30 +415,43 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
 </div>
 
 <!-- Add sheet -->
-<div class="scrim" id="addScrim"></div>
-<div class="sheet" id="addSheet">
+<div class="scrim" id="devScrim"></div>
+<div class="sheet" id="devSheet">
   <div class="grab"></div>
-  <h3>Add to plan</h3>
-  <div class="mhead">Fans</div>
-  <div class="field"><button class="btn" id="addGps">Walk &amp; drop (GPS)…</button></div>
-  <div class="mhead">Power &amp; control</div>
+  <h3>Devices</h3>
+  <p class="hint">Pick one, then tap the plan to place it. A keypad or controller placed on a fan connects to it.</p>
   <div class="row">
-    <button class="btn" id="addPanel480">Panel 480V</button>
-    <button class="btn" id="addPanel208">Panel 120/208V</button>
+    <button class="btn" id="addKeypad">Keypad</button>
+    <button class="btn" id="addController">Master controller</button>
   </div>
   <div class="row">
     <button class="btn" id="addFap">Fire-alarm panel</button>
-    <button class="btn" id="addController">Master controller</button>
+    <button class="btn" id="addPanel480">Panel 480V</button>
   </div>
-  <div class="field"><button class="btn" id="addKeypad">Keypad</button></div>
-  <div class="mhead">Structure</div>
+  <div class="field"><button class="btn" id="addPanel208">Panel 120/208V</button></div>
+</div>
+<div class="scrim" id="bldgScrim"></div>
+<div class="sheet" id="bldgSheet">
+  <div class="grab"></div>
+  <h3>Building</h3>
+  <div class="mhead">Walls &amp; areas</div>
   <div class="row">
-    <button class="btn" id="addRoom">Room</button>
-    <button class="btn" id="addRack">Racking &amp; fills</button>
+    <button class="btn" id="addWallTool">Wall</button>
+    <button class="btn" id="addRoom">Room / office</button>
   </div>
   <div class="row">
+    <button class="btn" id="addRack">Racking &amp; areas</button>
     <button class="btn" id="addColumn">Column</button>
-    <button class="btn" id="addColGrid">Column grid…</button>
+  </div>
+  <div class="field"><button class="btn" id="addColGrid">Column grid…</button></div>
+  <div class="mhead">Outside walls</div>
+  <div class="row">
+    <button class="btn" id="bOutSize">From size (ft)…</button>
+    <button class="btn" id="bOutAddr">From address…</button>
+  </div>
+  <div class="row">
+    <button class="btn" id="bOutGps">Walk corners (GPS)</button>
+    <button class="btn" id="bOutPrint">From a print…</button>
   </div>
 </div>
 
@@ -938,7 +989,7 @@ const THEMES={
 let TH=THEMES.dark, themeMode="dark";
 addEventListener("fgt-theme-change",e=>applyTheme(e.detail));
 function applyTheme(mode){themeMode=(mode==="light")?"light":"dark";TH=THEMES[themeMode];document.documentElement.dataset.theme=themeMode;FGTStore.setItem("fgt-theme",JSON.stringify(themeMode));document.body.classList.toggle("light",themeMode==="light");try{FGTStore.setItem("lp_theme",themeMode);}catch(e){}if(typeof render==="function")render();}
-function render(){syncUnderFan();syncTaps();if(persistenceReady&&!VIEWONLY)scheduleSave();try{drawScene(ctx, view, FAN_R*DPR, DPR, true);if(calibration?.points.length){ctx.save();ctx.strokeStyle="#ff7a1a";ctx.fillStyle="#fff";ctx.lineWidth=3*DPR;const points=calibration.points.map(p=>w2s(...p));if(points.length===2){ctx.beginPath();ctx.moveTo(points[0][0]*DPR,points[0][1]*DPR);ctx.lineTo(points[1][0]*DPR,points[1][1]*DPR);ctx.stroke();}for(const [x,y] of points){ctx.beginPath();ctx.arc(x*DPR,y*DPR,8*DPR,0,7);ctx.fill();ctx.stroke();}ctx.restore();}}catch(e){console.error("render error:",e);} try{updateColReadout();}catch(e){}}
+function render(){syncUnderFan();syncTaps();if(persistenceReady&&!VIEWONLY)scheduleSave();try{drawScene(ctx, view, FAN_R*DPR, DPR, true);if(calibration?.points.length){ctx.save();ctx.strokeStyle="#ff7a1a";ctx.fillStyle="#fff";ctx.lineWidth=3*DPR;const points=calibration.points.map(p=>w2s(...p));if(points.length===2){ctx.beginPath();ctx.moveTo(points[0][0]*DPR,points[0][1]*DPR);ctx.lineTo(points[1][0]*DPR,points[1][1]*DPR);ctx.stroke();}for(const [x,y] of points){ctx.beginPath();ctx.arc(x*DPR,y*DPR,8*DPR,0,7);ctx.fill();ctx.stroke();}ctx.restore();}}catch(e){console.error("render error:",e);} try{updateColReadout();}catch(e){}try{updateModeBar();}catch(e){}}
 function gridLabel(col){
   const g=S.bayGrid; if(!g||!g.ux) return null;
   const i=Math.round((col.x-g.px)/g.ux);
@@ -1569,7 +1620,7 @@ function refreshCtx(){
   if(tool==="fan"){renderBrandBar();ctxEl.classList.add("show");return;}
   if(tool==="wire"){renderWireBar();ctxEl.classList.add("show");return;}
   if(tool==="wall"){renderWallBar();ctxEl.classList.add("show");return;}
-  if(["column","room","rack","fap","controller","keypad","panel480","panel208"].includes(tool)){renderHintBar();ctxEl.classList.add("show");return;}
+  if(["column","room","rack","fap","controller","keypad","panel480","panel208"].includes(tool)){ctxEl.classList.remove("show");return;}
   if(tool==="pan"&&sel){renderSelBar();ctxEl.classList.add("show");return;}
   ctxEl.classList.remove("show");
 }
@@ -1578,13 +1629,14 @@ function hintSpan(t){const s=document.createElement("div");
   s.textContent=t;ctxInner.appendChild(s);}
 function renderBrandBar(){
   ctxInner.innerHTML="";
+  {const gps=document.createElement("button");gps.className="cbtn";gps.style.flex="0 0 auto";gps.textContent="GPS";gps.title="GPS drop: stand under each fan";
+  gps.onclick=()=>startGPS();ctxInner.appendChild(gps);}
   S.brands.forEach((b,i)=>{const d=document.createElement("div");d.className="cbrand"+(i===activeBrand?" on":"");
     d.innerHTML=`<div class="sw" style="background:${b.color}"></div><small>${escapeHtml(b.name)}</small>`;
     d.onclick=()=>{activeBrand=i;refreshFanSwatch();renderBrandBar();};ctxInner.appendChild(d);});
   const add=document.createElement("button");add.className="cbtn";add.style.flex="0 0 auto";add.style.width="44px";add.textContent="+";
   add.onclick=()=>{renderBrands();openSheet("brand");};ctxInner.appendChild(add);
-  const done=document.createElement("button");done.className="cbtn";done.style.flex="0 0 auto";done.style.width="58px";done.textContent="Done";
-  done.onclick=()=>setTool("pan");ctxInner.appendChild(done);
+
 }
 function renderHintBar(){
   ctxInner.innerHTML="";
@@ -1606,13 +1658,11 @@ function renderWallBar(){
     const inp=document.createElement("input");inp.id="wallFt";inp.className="inp";inp.placeholder="ft";inp.setAttribute("inputmode","decimal");
     inp.style.cssText="width:62px;flex:0 0 auto;text-align:center;";ctxInner.appendChild(inp);
     [["→",1,0],["↑",0,-1],["↓",0,1],["←",-1,0]].forEach(([lbl,dx,dy])=>{const b=document.createElement("button");b.className="cbtn";b.style.cssText="flex:0 0 auto;min-width:40px;font-size:18px;";b.textContent=lbl;b.onclick=()=>addOrthoSegment(dx,dy);ctxInner.appendChild(b);});
-    if(active){mkBtn("Undo pt","",()=>undoChainPt());mkBtn("Close","primary",()=>closeChain());}
-    mkBtn("Done","",()=>setTool("pan"));
+    if(active){mkBtn("Undo pt","",()=>undoChainPt());mkBtn("Close shape","primary",()=>closeChain());}
     return;
   }
   hintSpan(active?"Tap each corner · tap the start to close":"Tap to start the wall");
-  if(active)mkBtn("Finish","primary",()=>{pending=null;refreshCtx();render();});
-  mkBtn("Done","",()=>setTool("pan"));
+  if(active)mkBtn("Finish wall","primary",()=>{pending=null;refreshCtx();render();});
 }
 function addOrthoSegment(dx,dy){
   const el=document.getElementById("wallFt");const ft=el?parseFloat(el.value):NaN;
@@ -1638,8 +1688,7 @@ function renderWireBar(){
   ctxInner.innerHTML="";
   ["fa","comm"].forEach(t=>{const b=document.createElement("button");b.className="cbtn"+(wireType===t?" primary":"");
     b.textContent=WIRE[t].label;b.style.flex="0 0 auto";b.onclick=()=>{wireType=t;renderWireBar();};ctxInner.appendChild(b);});
-  hintSpan(wireFrom?("From "+nodeName(wireFrom)+" — tap a fan/device, or tap a wire to tap in"):"Tap a fan or device to start");
-  mkBtn("Done","",()=>setTool("pan"));
+  hintSpan(wireFrom?("From "+nodeName(wireFrom)+" → tap the next fan or device"):"Pick FA or Comm");
 }
 function addLinkBend(ln){
   if(!ln.pts||!ln.pts.length){
@@ -1722,17 +1771,24 @@ function openRack(r){
 function mkBtn(t,cls,cb){const b=document.createElement("button");b.className="cbtn"+(cls?" "+cls:"");b.textContent=t;b.onclick=cb;ctxInner.appendChild(b);}
 
 /* ---------- tools ---------- */
-document.querySelectorAll(".tool[data-tool]").forEach(b=>b.addEventListener("click",()=>{setTool(b.dataset.tool);if(b.dataset.tool==="fan")showBanner("Tap the floor to drop fans. Tap Done when finished.");}));
+document.querySelectorAll(".tool[data-tool]").forEach(b=>b.addEventListener("click",()=>{setTool(b.dataset.tool);}));
 function setTool(t){tool=t;pending=null;wireFrom=null;hideBanner();if(t!=="pan")sel=null;orthoWall=(t==="wall")&&wallSquare;
   document.querySelectorAll(".tool").forEach(x=>x.classList.remove("active"));
   let el=document.querySelector(`.tool[data-tool="${t}"]`);
-  if(!el && ["fan","column","room","rack","fap","controller","keypad","panel480","panel208","wire"].includes(t)) el=document.getElementById("addBtn");
+  if(!el && ["fap","controller","keypad","panel480","panel208"].includes(t)) el=document.getElementById("devBtn");
+  if(!el && ["wall","column","room","rack"].includes(t)) el=document.getElementById("bldgBtn");
   if(el)el.classList.add("active");
   refreshCtx();render();}
-document.getElementById("addBtn").addEventListener("click",()=>openSheet("add"));
-document.getElementById("addGps").addEventListener("click",()=>{closeSheet("add");startGPS();});
+function closeTrays(){closeSheet("dev");closeSheet("bldg");}
+document.getElementById("devBtn").addEventListener("click",()=>openSheet("dev"));
+document.getElementById("bldgBtn").addEventListener("click",()=>openSheet("bldg"));
+document.getElementById("addWallTool").addEventListener("click",()=>{closeTrays();setTool("wall");});
+document.getElementById("bOutSize").addEventListener("click",()=>{closeTrays();startShell();openBuilding();});
+document.getElementById("bOutAddr").addEventListener("click",()=>{closeTrays();startShell();openAddress();});
+document.getElementById("bOutGps").addEventListener("click",()=>{closeTrays();startShell();startGPSCorners();});
+document.getElementById("bOutPrint").addEventListener("click",()=>{closeTrays();pickPrint("file");});
 /* ---------- GPS walk & drop ---------- */
-let gpsWatchId=null, gpsLast=null, gpsRef=null;
+let gpsWatchId=null, gpsLast=null, gpsRef=null, gpsCorners=null;
 function startGPS(){
   setTool("pan");
   renderGpsBrands();
@@ -1746,7 +1802,8 @@ function startGPS(){
       {enableHighAccuracy:true,maximumAge:1000,timeout:20000});
   }catch(err){gpsSetReadout(null,"Couldn't start GPS.");}
 }
-function stopGPS(){if(gpsWatchId!=null&&navigator.geolocation){navigator.geolocation.clearWatch(gpsWatchId);}gpsWatchId=null;
+function startGPSCorners(){gpsCorners=[];gpsRef=null;startGPS();document.getElementById("gpsDrop").textContent="⊕  Drop corner here";document.getElementById("gpsBrandRow").style.display="none";const gh=document.getElementById("gpsHint");gh.dataset.fan=gh.dataset.fan||gh.innerHTML;gh.textContent="Walk to each outside corner and tap Drop corner. Go around the building in order. After the last corner, tap Close the outline. Watch the ± reading; under a metal roof it gets rough.";const c=document.getElementById("gpsClose");c.style.display="";c.disabled=true;}
+function stopGPS(){if(gpsWatchId!=null&&navigator.geolocation){navigator.geolocation.clearWatch(gpsWatchId);}gpsWatchId=null;gpsCorners=null;document.getElementById("gpsDrop").textContent="⊕  Drop fan here";document.getElementById("gpsBrandRow").style.display="";document.getElementById("gpsClose").style.display="none";{const gh=document.getElementById("gpsHint");if(gh&&gh.dataset.fan)gh.innerHTML=gh.dataset.fan;}
   document.getElementById("gpspanel").classList.remove("show");}
 function gpsSetReadout(accM,msg){
   const dot=document.getElementById("gpsAccDot"), txt=document.getElementById("gpsAccText");
@@ -1769,15 +1826,22 @@ function gpsDrop(){
   else{const mLat=111320, mLng=111320*Math.cos(gpsRef.lat*Math.PI/180);
     const dN=(gpsLast.lat-gpsRef.lat)*mLat, dE=(gpsLast.lng-gpsRef.lng)*mLng;
     wx=gpsRef.wx + dE*3.28084; wy=gpsRef.wy - dN*3.28084;}
+  if(gpsCorners){
+    if(gpsCorners.length){const l=gpsCorners[gpsCorners.length-1];S.walls.push({id:uid(),x1:l[0],y1:l[1],x2:wx,y2:wy,shell:true});}
+    gpsCorners.push([wx,wy]);document.getElementById("gpsClose").disabled=gpsCorners.length<3;
+    render();if(gpsCorners.length>1)fitAll();if(navigator.vibrate)try{navigator.vibrate(30);}catch(e){}return;
+  }
   S.fans.push({id:uid(),x:wx,y:wy,brand:activeBrand,status:"Existing",fa:"Needs",dia:"",label:String(S.nextNum++),reloX:null,reloY:null,volt:"",control:"",chain:"",chainPos:"",notes:"",acc:gpsLast.acc*3.28084});
   render();updateScope();
   if(navigator.vibrate)try{navigator.vibrate(30);}catch(e){}
 }
 document.getElementById("gpsDrop").addEventListener("click",gpsDrop);
 document.getElementById("gpsDone").addEventListener("click",()=>{stopGPS();fitAll();});
+document.getElementById("gpsClose").addEventListener("click",()=>{if(!gpsCorners||gpsCorners.length<3)return;pushHistory();const a=gpsCorners[gpsCorners.length-1],b=gpsCorners[0];S.walls.push({id:uid(),x1:a[0],y1:a[1],x2:b[0],y2:b[1],shell:true});stopGPS();fitAll();render();showBanner("Outline closed. Tap Done when the outside walls look right.");});
 document.getElementById("gpsReset").addEventListener("click",()=>{gpsRef=null;uiAlert("Origin reset — the next drop starts a fresh map.");});
 /* ---------- building from address (OpenStreetMap) ---------- */
-document.getElementById("addAddress").addEventListener("click",()=>{closeSheet("shell");document.getElementById("addrStatus").textContent="";openSheet("addr");});
+function openAddress(){const j=FGTStore.current()||{},el=document.getElementById("addrInput");if(!el.value.trim()){const a=[j.street,j.city,[j.state,j.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");if(a)el.value=a;}document.getElementById("addrStatus").textContent="";openSheet("addr");}
+document.getElementById("addAddress").addEventListener("click",()=>{closeSheet("shell");openAddress();});
 document.getElementById("addrFind").addEventListener("click",findBuildingByAddress);
 document.getElementById("addrClear").addEventListener("click",()=>{const el=document.getElementById("addrInput");el.value="";setAddrStatus("");el.focus();});
 /* ---------- rotate plan ---------- */
@@ -1809,11 +1873,12 @@ document.getElementById("mColOff").addEventListener("click",()=>{showColOffsets=
 document.getElementById("layersDone").addEventListener("click",()=>closeSheet("layers"));
 document.getElementById("mRotate").addEventListener("click",()=>{closeSheet("menu");openRotate();});
 function enterShellEdit(openTools){shellEditMode=true;sel=null;setTool(openTools===false?"wall":"pan");document.getElementById("shellBar").classList.add("show");if(openTools!==false)openSheet("shell");else showBanner("Tap each outside corner. Tap the first dot to close. Save & exit when done.");render();}
+function startShell(){shellEditMode=true;sel=null;setTool("pan");render();}
 function exitShellEdit(){shellEditMode=false;closeSheet("shell");document.getElementById("shellBar").classList.remove("show");sel=null;setTool("pan");saveAll();refreshCtx();render();}
 document.getElementById("shellTools").addEventListener("click",()=>openSheet("shell"));
 document.getElementById("shellSave").addEventListener("click",exitShellEdit);
-document.getElementById("mShell").addEventListener("click",()=>{closeSheet("menu");enterShellEdit();});
-document.getElementById("mPrint").addEventListener("click",()=>{closeSheet("menu");document.getElementById("printInput").click();});
+document.getElementById("mProject").addEventListener("click",()=>{closeSheet("menu");flowDetails(FGTStore.current());});
+document.getElementById("mPrint").addEventListener("click",()=>{closeSheet("menu");pickPrint("file");});
 document.getElementById("shellDone").addEventListener("click",()=>closeSheet("shell"));
 document.getElementById("rotSlider").addEventListener("input",e=>{const v=parseFloat(e.target.value);rotatePlan(v-rotLast);rotSession+=(v-rotLast);rotLast=v;});
 document.getElementById("rotL90").addEventListener("click",()=>{rotatePlan(-90);rotSession-=90;});
@@ -1869,15 +1934,15 @@ function drawOsmBuildings(group,refLat,refLng){
   }
   setTool("pan");render();updateScope();fitAll();
 }
-document.getElementById("addFap").addEventListener("click",()=>{closeSheet("add");setTool("fap");});
-document.getElementById("addController").addEventListener("click",()=>{closeSheet("add");setTool("controller");});
-document.getElementById("addKeypad").addEventListener("click",()=>{closeSheet("add");setTool("keypad");});
-document.getElementById("addPanel480").addEventListener("click",()=>{closeSheet("add");setTool("panel480");});
-document.getElementById("addPanel208").addEventListener("click",()=>{closeSheet("add");setTool("panel208");});
-document.getElementById("addColGrid").addEventListener("click",()=>{closeSheet("add");document.getElementById("cgStatus").textContent="";openSheet("cgrid");});
-document.getElementById("addColumn").addEventListener("click",()=>{closeSheet("add");setTool("column");});
-document.getElementById("addRack").addEventListener("click",()=>{closeSheet("add");setTool("rack");});
-document.getElementById("addRoom").addEventListener("click",()=>{closeSheet("add");setTool("room");});
+document.getElementById("addFap").addEventListener("click",()=>{closeTrays();setTool("fap");});
+document.getElementById("addController").addEventListener("click",()=>{closeTrays();setTool("controller");});
+document.getElementById("addKeypad").addEventListener("click",()=>{closeTrays();setTool("keypad");});
+document.getElementById("addPanel480").addEventListener("click",()=>{closeTrays();setTool("panel480");});
+document.getElementById("addPanel208").addEventListener("click",()=>{closeTrays();setTool("panel208");});
+document.getElementById("addColGrid").addEventListener("click",()=>{closeTrays();document.getElementById("cgStatus").textContent="";openSheet("cgrid");});
+document.getElementById("addColumn").addEventListener("click",()=>{closeTrays();setTool("column");});
+document.getElementById("addRack").addEventListener("click",()=>{closeTrays();setTool("rack");});
+document.getElementById("addRoom").addEventListener("click",()=>{closeTrays();setTool("room");});
 document.getElementById("addBuilding").addEventListener("click",()=>{closeSheet("shell");openBuilding();});
 document.getElementById("bldCreate").addEventListener("click",createBuilding);
 function openBuilding(){
@@ -1971,7 +2036,7 @@ function openSheet(n){
   if(n==='layers'){updateLayersUI();updateViewLabels();}
 }
 function closeSheet(n){document.getElementById(n+'Scrim').classList.remove('show');const el=document.getElementById(n+'Sheet');el.classList.remove('show');el.inert=true;el.setAttribute('aria-hidden','true');}
-["fan","jobs","menu","brand","add","building","addr","cgrid","rack","layers","shell","auto","print"].forEach(n=>document.getElementById(n+"Scrim").addEventListener("click",()=>closeSheet(n)));
+["fan","jobs","menu","brand","dev","bldg","building","addr","cgrid","rack","layers","shell","auto","print"].forEach(n=>document.getElementById(n+"Scrim").addEventListener("click",()=>closeSheet(n)));
 let tipsOff=false; try{tipsOff=FGTStore.getItem("lp_tips_off")==="1";}catch(e){}
 function refreshTipsBtn(){const t=document.getElementById("mTips");if(t)t.textContent=tipsOff?"Tips: off":"Tips: on";}
 function showBanner(t){
@@ -1987,15 +2052,13 @@ function hideBanner(){document.getElementById("banner").style.display="none";}
 
 /* ---------- Help & tour wizard (live guide) ---------- */
 const WIZ=[
-  {t:"Welcome to Fan Layout", b:"This quick tour opens each menu for you as we go — just tap Next and watch the screen. Everything you do saves automatically under the job you're in."},
-  {t:"Start a plan", open:"jobs", b:"These plans belong to the active workspace project. Tap New plan, then pick how to start: from the job print, draw it yourself, or from size or address. When you Save & exit the outline, the outside walls lock so you don't drag them by accident."},
-  {t:"Drop fans", b:"Tap Fan on the bottom bar, pick the brand, then tap the floor to drop fans. Tap Done when finished. The colored ring shows the fan's FA status."},
-  {t:"Controllers & keypads", open:"add", b:"Still in Add — under Power & control, drop a controller or keypad, then tap the fan it connects to. It draws the comm line for you."},
-  {t:"Run your wire", b:"Tap Wire on the bottom bar, pick FA or Comm, then tap one fan and the next. Wires turn in clean right angles and go around offices, racking, and conveyors on their own."},
-  {t:"Tune a wire", b:"Out on the plan, tap a wire to select it. Add bend, then drag the handle to follow an aisle. Remove bends to undo. To let wire cross a single-line conveyor, tap that box and turn its Barrier off."},
-  {t:"Mark your areas", open:"add", b:"Under Structure, add an Area box, then Name it or set Fill / office. Offices, racking, and conveyors block wires so your runs stay realistic."},
-  {t:"Relocate a fan", b:"On the plan, tap a fan, then Relocate, then tap the new spot. The fan moves there and leaves a dashed circle where it used to be."},
-  {t:"Finish & share", open:"menu", b:"This is the menu: Share a PDF, image or link; This plan for the job print, auto-place, outline and rotate; Files to save or open a plan. Layers on the bottom bar controls what shows (double-tap empty space to fit). Reopen this tour anytime here under Help."}
+  {t:"How Layout works", b:"Open Layout, then New project or Open existing. A new project asks for the customer and address (the project name fills in), then how to build the building: a print (photo, picture or PDF), size in feet, address, GPS, or drawing it."},
+  {t:"Select", b:"Select is home base. Tap anything on the plan to see what you can do with it: edit, relocate, wire, delete. Drag to move it. Pinch to zoom; double-tap empty space to fit."},
+  {t:"Fans", b:"Tap Fan, pick the brand, then tap the floor to drop fans. GPS drop is there too. The orange bar at the top always says what you are doing — tap Done ✓ to go back to Select."},
+  {t:"Wire", b:"Tap Wire, pick FA or Comm, then tap one fan or device and the next. Wires turn square and go around offices, racking and conveyors."},
+  {t:"Devices", b:"Keypads, master controllers, fire-alarm panels and power panels. Pick one and tap where it goes; on a fan it connects to that fan."},
+  {t:"Building", b:"Walls, rooms and offices, racking, columns and the outside walls (size, address, GPS or a print)."},
+  {t:"Share & files", open:"menu", b:"The ••• menu has PDF, image and link, the job print, auto-place fans, project details, and Save to file / Open file. 3D is the button at the top."}
 ];
 let wizI=0, wizOpenSheet=null;
 function markWizSeen(){try{FGTStore.setItem("lp_wizard_seen","1");}catch(e){}}
@@ -2177,7 +2240,7 @@ function saveAll(){
   const state=snapshot(), serial=JSON.stringify(state);
   if(serial===lastSavedJSON){document.getElementById('layoutSaveStatus').textContent='Saved on this device';return true;}
   const st=readStore();st.jobs[S.job]=state;st.current=S.job;
-  if(!writeStore(st)){document.getElementById('layoutSaveStatus').textContent='SAVE FAILED · Export a backup';return false;}
+  if(!writeStore(st)){const ss=document.getElementById('layoutSaveStatus');ss.textContent='SAVE FAILED · Menu → Save to file';ss.classList.add('fail');return false;}document.getElementById('layoutSaveStatus').classList.remove('fail');
   lastSavedJSON=serial;
   document.getElementById('layoutSaveStatus').textContent='Saved on this device';return true;
 }
@@ -2208,21 +2271,16 @@ function renderJobs(){
     it.appendChild(open);it.appendChild(del);list.appendChild(it);});
 }
 document.getElementById("newJob").addEventListener("click",()=>{
-  uiPrompt("New plan name","Job "+new Date().toLocaleDateString(),nm=>{
+  uiPrompt("Name this building or plan","Building "+(Object.keys(readStore().jobs||{}).length+1),nm=>{
     if(!nm)return;
     saveAll();S=blankState();S.job=nm;bgImg=null;undoStack=[];redoStack=[];sel=null;refreshUndo();
     view={x:innerWidth/2,y:innerHeight/2,scale:1};document.getElementById("jobName").textContent=nm;
-    updatePhotoMenu();render();updateScope();refreshCtx();saveAll();closeSheet("jobs");openSheet("start");});
-});
-document.getElementById("stPrint").addEventListener("click",()=>{closeSheet("start");document.getElementById("printInput").click();});
-document.getElementById("stDraw").addEventListener("click",()=>{closeSheet("start");enterShellEdit(false);});
-document.getElementById("stSize").addEventListener("click",()=>{closeSheet("start");enterShellEdit();});
-document.getElementById("stLater").addEventListener("click",()=>{closeSheet("start");
+    updatePhotoMenu();render();updateScope();refreshCtx();saveAll();closeSheet("jobs");flowBuild(true);});
 });
 
 /* ---------- menu ---------- */
 document.getElementById("menuBtn").addEventListener("click",()=>{updatePhotoMenu();openSheet("menu");});
-document.getElementById("jobTap").addEventListener("click",renameJob);
+document.getElementById("jobTap").addEventListener("click",()=>{if(VIEWONLY)return;renderJobs();openSheet("jobs");});
 document.getElementById("mRename").addEventListener("click",()=>{closeSheet("menu");renameJob();});
 function renameJob(){uiPrompt("Rename plan",S.job,nm=>{if(!nm||nm===S.job)return;
   const st=readStore();delete st.jobs[S.job];S.job=nm;document.getElementById("jobName").textContent=nm;saveAll();});}
@@ -2442,7 +2500,7 @@ function open3D(){
   if(v3dFrame)return;
   try{saveAll();}catch(e){}
   /* Open 3D as its own page. iPhone Safari can miss taps inside a full-screen frame (worst after the keyboard was up). */
-  try{sessionStorage.setItem("fg3d-plan",JSON.stringify(plan3D()));sessionStorage.removeItem("fg3d-heights");location.assign("3d.html");return;}catch(e){}
+  try{sessionStorage.setItem("fgl-skip-start","1");sessionStorage.setItem("fg3d-plan",JSON.stringify(plan3D()));sessionStorage.removeItem("fg3d-heights");location.assign("3d.html");return;}catch(e){}
   const fr=document.createElement("iframe");
   fr.src="3d.html";fr.title="3D view";
   fr.style.cssText="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9999;background:#0E1117";
@@ -2461,6 +2519,165 @@ addEventListener("message",e=>{
   }else if(t==="fg3d-close")close3D();
 });
 document.getElementById("view3dBtn").addEventListener("click",open3D);
+
+/* ---------- mode bar: what you're doing now, and one Done to get out ---------- */
+const MODE_TOOLS={fan:["Placing fans","Tap the floor to drop a fan. Pick the brand below."],wire:["Running wire","Tap a fan or device, then the next one."],
+  wall:["Drawing walls","Tap each corner. Tap the first dot to close."],column:["Columns","Tap to drop a column."],room:["Room / office","Tap two opposite corners."],
+  rack:["Racking & areas","Tap two opposite corners."],fap:["Fire-alarm panel","Tap to place it."],controller:["Master controller","Tap a fan or a spot to place it."],
+  keypad:["Keypad","Tap a fan or a spot to place it."],panel480:["480V panel","Tap to place it."],panel208:["120/208V panel","Tap to place it."]};
+const shown=id=>document.getElementById(id).classList.contains("show");
+function modeInfo(){
+  if(VIEWONLY)return null;
+  if(shown("gpspanel"))return gpsCorners?["Walk the corners (GPS)","Stand at each outside corner and tap Drop corner."]:["GPS fan drop","Stand under each fan and tap Drop."];
+  if(calibration)return ["Set scale","Tap both ends of the known distance."];
+  if(bgMode)return ["Adjust print","Drag it, set the scale, then Done."];
+  if(shown("rotpanel"))return ["Rotate plan","Turn it until it lines up, then Done."];
+  if(pending&&pending.type==="relocate")return ["Relocate fan","Tap the new spot."];
+  if(MODE_TOOLS[tool]){const m=MODE_TOOLS[tool];return shellEditMode&&tool==="wall"?["Outside walls",m[1]]:m;}
+  if(shellEditMode)return ["Outside walls","Check the outline, then Done to start placing fans."];
+  return null;
+}
+function placeTopUI(){
+  const bar=document.querySelector(".bar"),y=bar?bar.getBoundingClientRect().bottom+6:120,mb=document.getElementById("modeBar");
+  mb.style.top=y+"px";
+  const by=mb.classList.contains("show")?mb.getBoundingClientRect().bottom+6:y;
+  document.getElementById("banner").style.setProperty("top",by+"px","important");
+}
+let lastModeKey="";
+function updateModeBar(){
+  const m=modeInfo(),mb=document.getElementById("modeBar"),key=m?m.join("|"):"";
+  if(key===lastModeKey)return;lastModeKey=key;
+  mb.classList.toggle("show",!!m);
+  if(m){document.getElementById("modeName").textContent=m[0];document.getElementById("modeHint").textContent=m[1];
+    document.getElementById("modeDone").textContent=(shellEditMode&&!MODE_TOOLS[tool]&&!shown("gpspanel"))?"Done – place fans ✓":"Done ✓";}
+  placeTopUI();
+}
+function exitMode(){
+  if(shown("gpspanel")){stopGPS();fitAll();}
+  else if(calibration){calibration=null;hideBanner();}
+  else if(bgMode){exitBgMode();}
+  else if(shown("rotpanel")){document.getElementById("rotDone").click();}
+  else if(pending&&pending.type==="relocate"){pending=null;hideBanner();}
+  else if(tool!=="pan"){setTool("pan");if(shellEditMode){exitShellEdit();fitAll();}}
+  else if(shellEditMode){exitShellEdit();fitAll();}
+  hideBanner();lastModeKey="?";render();
+}
+document.getElementById("modeDone").addEventListener("click",exitMode);
+if(typeof setInterval==="function")setInterval(()=>{try{updateModeBar();}catch(e){}},300);
+addEventListener("resize",()=>setTimeout(placeTopUI,50));
+
+/* ---------- start flow: New project / Open existing → details → how to build ---------- */
+const FLOW_SKIP="fgl-skip-start", FLOW_STEP="fgl-step";
+const ss={get(k){try{return sessionStorage.getItem(k);}catch(e){return null;}},set(k,v){try{sessionStorage.setItem(k,v);}catch(e){}},del(k){try{sessionStorage.removeItem(k);}catch(e){}}};
+const flowEl=document.getElementById("flow");
+const esc=t=>escapeHtml(String(t==null?"":t));
+function flowOpen(html,step,back){
+  flowEl.innerHTML='<div class="ftop">'+(back?'<button type="button" id="fBack">‹ Back</button>':'<a href="../">‹ Tools</a>')+(step?'<span class="step">'+esc(step)+'</span>':'')+'</div>'+html;
+  flowEl.hidden=false;flowEl.scrollTop=0;
+  if(back)document.getElementById("fBack").onclick=back;
+}
+function flowClose(){flowEl.hidden=true;flowEl.innerHTML="";setTimeout(placeTopUI,30);}
+function projectsList(){return FGTStore.jobs().filter(j=>!j.archived).sort((a,b)=>(b.updated||b.created||0)-(a.updated||a.created||0));}
+function plansIn(id){try{const d=FGTStore.getFor(id,"fanlayout.v1");return d&&d.jobs?Object.values(d.jobs).filter(j=>j&&((j.fans||[]).length||(j.walls||[]).length||j.bg)).length:0;}catch(e){return 0;}}
+function isEmptyStub(j){return j&&/^Untitled (job|plan)$/.test(j.name)&&!j.customer&&!j.city&&!plansIn(j.id);}
+function flowStart(){
+  const n=projectsList().filter(j=>!isEmptyStub(j)).length;
+  flowOpen('<h2>Layout</h2><p class="lead">Start a new project, or pick up one you already started.</p>'
+    +'<button class="big primary" id="fNew">＋ New project<small>Customer and address first, then build the building</small></button>'
+    +'<button class="big" id="fOpen"'+(n?'':' disabled')+'>Open existing project<small>'+(n?n+' saved on this phone':'None saved yet')+'</small></button>');
+  document.getElementById("fNew").onclick=()=>flowDetails(null);
+  document.getElementById("fOpen").onclick=flowOpenList;
+}
+function flowOpenList(){
+  const cur=(FGTStore.current()||{}).id,list=projectsList().filter(j=>!isEmptyStub(j));
+  flowOpen('<h2>Open a project</h2><p class="lead">Most recent first.</p><div id="fList"></div>','',flowStart);
+  const box=document.getElementById("fList");
+  list.forEach(j=>{const b=document.createElement("button");b.type="button";b.className="pj";
+    const sub=[j.customer&&j.customer!==j.name?j.customer:"",[j.city,j.state].filter(Boolean).join(", "),plansIn(j.id)?plansIn(j.id)+" layout"+(plansIn(j.id)>1?"s":""):"no layout yet"].filter(Boolean).join(" · ");
+    b.innerHTML='<div><b>'+esc(j.name)+'</b><small>'+esc(sub)+(j.id===cur?' · last open':'')+'</small></div><span class="go">Open ›</span>';
+    b.onclick=()=>openProject(j.id);box.appendChild(b);});
+}
+function openProject(id){
+  const cur=(FGTStore.current()||{}).id;
+  if(id===cur){flowClose();if(!S.walls.length&&!S.fans.length&&!S.bg)flowBuild(false);return;}
+  saveAll();FGTStore.switchJob(id);ss.set(FLOW_SKIP,"1");
+  if(!plansIn(id))ss.set(FLOW_STEP,"build");
+  location.reload();
+}
+function autoName(c,city){c=(c||"").trim();city=(city||"").trim();return c&&city?c+" – "+city:c||city;}
+function flowDetails(job){
+  const editing=!!job;
+  flowOpen('<h2>'+(editing?'Project details':'New project')+'</h2><p class="lead">'+(editing?'Changes show up in every tool for this project.':'The project name fills in from the company and city.')+'</p>'
+    +'<div id="fWarn"></div>'
+    +'<label class="fl">Company / customer<input id="fCo" autocomplete="organization" autocapitalize="words" value="'+esc(job&&job.customer||"")+'"></label>'
+    +'<label class="fl">Street address<input id="fSt" autocomplete="street-address" autocapitalize="words" value="'+esc(job&&job.street||"")+'"></label>'
+    +'<div class="two"><label class="fl">City<input id="fCi" autocomplete="address-level2" autocapitalize="words" value="'+esc(job&&job.city||"")+'"></label>'
+    +'<label class="fl">State<input id="fSa" autocomplete="address-level1" autocapitalize="characters" maxlength="2" value="'+esc(job&&job.state||"")+'"></label>'
+    +'<label class="fl">ZIP<input id="fZi" inputmode="numeric" autocomplete="postal-code" value="'+esc(job&&job.zip||"")+'"></label></div>'
+    +'<div class="namebox"><small>Project name</small><b id="fName"></b><button type="button" id="fRename">Change</button></div>'
+    +'<button class="big primary" id="fNext">'+(editing?'Save details':'Next: build the layout ›')+'</button>',
+    editing?'':'Step 1 of 2', editing?flowClose:flowStart);
+  let custom=editing&&job.name!==autoName(job.customer,job.city)?job.name:null;
+  const $f=id=>document.getElementById(id),nameNow=()=>custom||autoName($f("fCo").value,$f("fCi").value);
+  const show=()=>{$f("fName").textContent=nameNow()||"(fills in as you type)";};
+  ["fCo","fCi"].forEach(id=>$f(id).addEventListener("input",show));show();
+  $f("fRename").onclick=()=>{const v=prompt("Project name",nameNow());if(v!==null){custom=v.trim()||null;show();}};
+  $f("fNext").onclick=()=>{
+    const d={customer:$f("fCo").value.trim(),street:$f("fSt").value.trim(),city:$f("fCi").value.trim(),state:$f("fSa").value.trim().toUpperCase(),zip:$f("fZi").value.trim()};
+    d.name=nameNow();
+    if(!d.customer){$f("fWarn").innerHTML='<div class="warn">Enter the company or customer name.</div>';$f("fCo").focus();return;}
+    const list=FGTStore.jobs();
+    if(editing){const j=list.find(x=>x.id===job.id);Object.assign(j,d,{updated:Date.now()});FGTStore.saveJobs(list);
+      const pn=document.querySelector(".workspace-project");if(pn)pn.textContent=d.name+" ⌄";flowClose();return;}
+    const dup=list.find(x=>!x.archived&&x.name.toLowerCase()===d.name.toLowerCase());
+    if(dup&&!$f("fWarn").dataset.ok){$f("fWarn").dataset.ok="1";$f("fWarn").innerHTML='<div class="warn">"'+esc(d.name)+'" already exists. <button type="button" class="link" id="fDupOpen" style="display:inline;margin:0;color:#ffce8a">Open it</button> or tap Next again to make a second one.</div>';
+      $f("fDupOpen").onclick=()=>openProject(dup.id);return;}
+    saveAll();
+    const cur=FGTStore.current();
+    if(isEmptyStub(cur)){Object.assign(cur,d,{updated:Date.now()});const l2=FGTStore.jobs();Object.assign(l2.find(x=>x.id===cur.id),d,{updated:Date.now()});FGTStore.saveJobs(l2);}
+    else FGTStore.create(d);
+    ss.set(FLOW_SKIP,"1");ss.set(FLOW_STEP,"build");location.reload();
+  };
+  if(!editing)setTimeout(()=>$f("fCo").focus(),50);
+}
+function flowBuild(isExtra){
+  const j=FGTStore.current()||{};
+  flowOpen('<h2>How do you want to build the layout?</h2><p class="lead">'+esc(j.name||S.job)+(isExtra?' · '+esc(S.job):'')+'</p>'
+    +'<div class="grp">Upload a print</div>'
+    +'<div class="tri"><button type="button" id="bPhoto"><i>📷</i>Take photo</button><button type="button" id="bPic"><i>🖼️</i>Picture</button><button type="button" id="bFile"><i>📄</i>PDF / file</button></div>'
+    +'<p class="lead" style="margin:8px 0 0;font-size:13px">Finds the colored fan symbols and walls on the print and builds it to scale.</p>'
+    +'<div class="grp">Or make the outside walls</div>'
+    +'<button class="big" id="bSize">Building size in feet<small>Width × length — drag corners after for an L-shape</small></button>'
+    +'<button class="big" id="bAddr">By address<small>'+esc([j.street,j.city].filter(Boolean).join(", ")||"Pulls the outline from the map")+'</small></button>'
+    +'<button class="big" id="bGps">By GPS<small>Walk to each outside corner and tap Drop</small></button>'
+    +'<button class="big" id="bDraw">Draw it myself<small>Tap the corners on screen</small></button>'
+    +'<button class="link" id="bSkip">Skip for now – open a blank layout</button>',
+    isExtra?'':'Step 2 of 2', null);
+  const go=fn=>()=>{ss.del(FLOW_STEP);flowClose();fn();};
+  document.getElementById("bPhoto").onclick=go(()=>pickPrint("camera"));
+  document.getElementById("bPic").onclick=go(()=>pickPrint("picture"));
+  document.getElementById("bFile").onclick=go(()=>pickPrint("file"));
+  document.getElementById("bSize").onclick=go(()=>{startShell();openBuilding();});
+  document.getElementById("bAddr").onclick=go(()=>{startShell();openAddress();});
+  document.getElementById("bGps").onclick=go(()=>{startShell();startGPSCorners();});
+  document.getElementById("bDraw").onclick=go(()=>{startShell();setTool("wall");});
+  document.getElementById("bSkip").onclick=go(()=>{});
+}
+function pickPrint(kind){
+  const inp=document.getElementById("printInput");
+  inp.removeAttribute("capture");
+  if(kind==="camera"){inp.accept="image/*";inp.setAttribute("capture","environment");}
+  else if(kind==="picture")inp.accept="image/*";
+  else inp.accept="application/pdf,.pdf,image/*";
+  inp.click();
+}
+function startFlowOnOpen(){
+  if(VIEWONLY)return;
+  const skip=ss.get(FLOW_SKIP);ss.del(FLOW_SKIP);
+  if(ss.get(FLOW_STEP)==="build"){flowBuild(false);return;}
+  if(!skip)flowStart();
+}
+
 /* Heights changed on the 3D page come back through session storage. */
 function take3DHeights(){
   let d=null;try{d=JSON.parse(sessionStorage.getItem("fg3d-heights")||"null");sessionStorage.removeItem("fg3d-heights");}catch(e){}
@@ -2829,9 +3046,20 @@ function makeSheet(dpi){
   return oc;
 }
 async function exportPDF(){
-  const status=document.getElementById('layoutExportStatus');status.textContent='Preparing PDF…';
+  const status=document.getElementById('layoutExportStatus');
+  try{await buildPDF(status);}
+  finally{ // never leave a stale "Preparing…" label up
+    clearTimeout(window.fgtPdfStatusTimer);
+    const keep=status.querySelector('a');
+    window.fgtPdfStatusTimer=setTimeout(()=>{if(!status.querySelector('a'))status.textContent='';},keep?0:1800);
+    if(keep)window.fgtPdfStatusTimer=setTimeout(()=>{status.textContent='';},20000);
+  }
+}
+document.getElementById('layoutExportStatus').addEventListener('click',e=>{if(e.target.tagName!=='A')e.currentTarget.textContent='';});
+async function buildPDF(status){
+  status.textContent='Preparing PDF…';
   try{
-    if(!planBounds()){uiAlert('Draw a plan first.');return;}
+    if(!planBounds()){status.textContent='';uiAlert('Nothing to put in a PDF yet. Add the building or some fans first.');return;}
     const J=window.jspdf&&window.jspdf.jsPDF;if(!J)throw Error('PDF library unavailable');
     const doc=new J({unit:'pt',format:'letter'}),pageW=612,pageH=792;
     status.textContent='Rendering plan…';const sheet=makeSheet(1.5);doc.addImage(sheet.toDataURL('image/jpeg',.92),'JPEG',0,0,pageW,pageH);
@@ -2845,7 +3073,7 @@ async function exportPDF(){
     }
     if(S.links.length){if(y>680){doc.addPage();y=48;}y+=12;doc.setFontSize(14);doc.text('Connections',36,y);y+=24;doc.setFontSize(9);for(const l of S.links){const lines=doc.splitTextToSize((WIRE[l.type]||WIRE.fa).label+': '+nodeName(l.a)+' to '+nodeName(l.b),540);if(y+lines.length*12>744){doc.addPage();y=48;}doc.text(lines,36,y);y+=lines.length*12+8;}}
     status.textContent='Preparing file…';const blob=doc.output('blob'),file=new File([blob],(S.job.replace(/[^\w]+/g,'_')||'layout')+'.pdf',{type:'application/pdf'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){try{status.textContent='Opening share sheet…';await navigator.share({files:[file]});status.textContent='Share sheet closed';return;}catch(e){if(e.name==='AbortError')return;}}
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{status.textContent='Opening share sheet…';await navigator.share({files:[file]});status.textContent='';return;}catch(e){if(e.name==='AbortError'){status.textContent='';return;}}}
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=file.name;if(window.fgtLastLayoutPdfURL)URL.revokeObjectURL(window.fgtLastLayoutPdfURL);window.fgtLastLayoutPdfURL=url;a.textContent='Download PDF';a.className='cbtn primary';status.replaceChildren(document.createTextNode('PDF ready. '),a);
   }catch(e){status.textContent='PDF failed: '+e.message;console.error(e);uiAlert('PDF failed: '+e.message);}
 }
@@ -3016,10 +3244,10 @@ function boot(){
   }
   const st=readStore();
   if(st.current&&st.jobs[st.current])loadSnap(st.jobs[st.current]);
-  else{S.job=(FGTStore.current()||{}).name||"Untitled plan";document.getElementById("jobName").textContent=S.job;view={x:innerWidth/2,y:innerHeight/2,scale:1};render();updateScope();}
+  else{S.job="Building 1";document.getElementById("jobName").textContent=S.job;view={x:innerWidth/2,y:innerHeight/2,scale:1};render();updateScope();}
   lastSavedJSON=st.current&&st.jobs[st.current]?JSON.stringify(snapshot()):'';persistenceReady=true;
   refreshFanSwatch();refreshCtx();
-  try{ if(!FGTStore.getItem("lp_wizard_seen")) openWizard(); }catch(e){}
+  startFlowOnOpen();setTimeout(placeTopUI,60);
 }
 document.getElementById('wizardSheet').inert=true;
 document.querySelectorAll('.sheet').forEach(el=>{el.inert=true;el.setAttribute('aria-hidden','true');el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');const h=el.querySelector('h3');if(h){if(!h.id)h.id=el.id+'Heading';el.setAttribute('aria-labelledby',h.id);const close=document.createElement('button');close.className='layout-close';close.type='button';close.textContent='×';close.setAttribute('aria-label','Close '+h.textContent);close.onclick=()=>closeSheet(el.id.replace('Sheet',''));h.appendChild(close);}});
