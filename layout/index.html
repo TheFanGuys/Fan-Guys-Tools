@@ -199,7 +199,7 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
 #flow .grp{margin:18px 0 8px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 #flow .tri{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 #flow .tri button{height:84px;border-radius:14px;border:1px solid var(--amber);background:var(--panel2);color:var(--text);font-size:14px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
-#flow .tri button i{font-style:normal;font-size:24px}
+#flow .tri button svg{color:var(--amber)}
 #flow label.fl{display:block;margin:0 0 12px;font-size:12px;font-weight:700;color:var(--muted)}
 #flow label.fl input{display:block;width:100%;margin-top:5px;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:17px;padding:0 12px}
 #flow .two{display:grid;grid-template-columns:1.4fr .7fr 1fr;gap:8px}
@@ -254,6 +254,10 @@ body[data-tool=layout] #layoutSaveStatus.fail{display:block!important;color:#ff9
 #prEdit .pe-air{display:none;align-items:center;gap:8px;margin-bottom:8px}#prEdit .pe-air.show{display:flex}
 #prEdit .pe-air span{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}#prEdit .pe-air .seg{flex:1}
 #prEdit .pe-air .seg button{min-width:0;padding:0 6px}
+#peCompass{position:absolute;width:168px;height:168px;transform:translate(-50%,-50%);z-index:3;border-radius:50%;background:radial-gradient(circle,rgba(0,0,0,0) 0 36px,rgba(139,92,246,.9) 37px 39px,rgba(14,17,23,.82) 40px)}
+#peCompass button{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid #A78BFA;background:#1F2633;color:#fff;font-size:20px;font-weight:800;line-height:1}
+#peCompass button.on{background:#8B5CF6;border-color:#fff}
+#peCompass button.mid{width:auto;height:34px;margin:0;padding:0 12px;border-radius:999px;transform:translateX(-50%);font-size:13px;border-color:#555;color:#fff;background:#3a1d1d;white-space:nowrap}
 body[data-tool=layout] .bar .job{overflow:hidden;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--panel2)}
 body[data-tool=layout] .bar .job .name{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body[data-tool=layout] .bar .job .name::after{content:" ⌄";color:var(--muted)}
@@ -343,7 +347,6 @@ body.shared .bar .job .name::after{content:""}
 <div class="sheet" id="fanSheet">
   <div class="grab"></div>
   <h3 id="fanTitle">Fan</h3>
-  <div class="field"><label>Type</label><div class="seg" id="kindSeg"></div></div>
   <div class="field" id="airWrap"><label>Airflow (which way the louvers point)</label><div class="seg" id="airSeg"></div></div>
   <div class="field"><label>Brand</label><div class="swatrow" id="brandSwats"></div></div>
   <div class="field"><label>Status</label><div class="seg" id="statusSeg"></div></div>
@@ -399,7 +402,7 @@ body.shared .bar .job .name::after{content:""}
     <span><span class="ring" style="border-color:var(--warn)"></span>Maybe FA</span>
     <span>Dashed = relocate</span>
   </div>
-  <p class="hint" style="margin-top:14px;text-align:center;opacity:.7;">Build 2026.12.07d · Find by symbol + Taz</p>
+  <p class="hint" style="margin-top:14px;text-align:center;opacity:.7;">Build 2026.12.07e · Taz airflow on the print</p>
 </div>
 
 <!-- Help & tour wizard (live guide, pinned top) -->
@@ -543,8 +546,9 @@ body.shared .bar .job .name::after{content:""}
     <button type="button" class="pe-tb" id="peFindTaz">Find Taz by symbol</button>
   </div>
   <p class="pe-status" id="peStatus"></p>
-  <div class="pe-air" id="peAirWrap"><span>Taz airflow</span><div class="seg" id="peAir"></div></div>
-  <div class="pe-stage" id="peStage"><div class="pe-zoom" id="peZoomBox"><img id="peImg" alt="Job print"><svg id="peSvg" xmlns="http://www.w3.org/2000/svg"></svg></div></div>
+  <div class="pe-air" id="peAirWrap"><span>All Taz</span><div class="seg" id="peAir"></div></div>
+  <p class="pe-hint" id="peAirHint" hidden>Tap a purple Taz square to point its airflow to match the arrow on the print.</p>
+  <div class="pe-stage" id="peStage"><div class="pe-zoom" id="peZoomBox"><img id="peImg" alt="Job print"><svg id="peSvg" xmlns="http://www.w3.org/2000/svg"></svg><div id="peCompass" hidden></div></div></div>
   <div class="pe-form">
     <div class="pe-count" id="peCount"></div>
     <div class="pe-two">
@@ -642,10 +646,16 @@ const FAS=["Has","Needs","Maybe"];
 const FA_COLOR={Has:"#22C55E",Needs:"#EF4444",Maybe:"#F5B82E"};
 const AIRFLOW=[["→",0],["↘",45],["↓",90],["↙",135],["←",180],["↖",225],["↑",270],["↗",315]];
 const airName=a=>{if(a==null)return "";const m=AIRFLOW.find(o=>o[1]===((Math.round(a/45)*45)%360+360)%360);return m?m[0]:"";};
-function tazBrand(){let i=S.brands.findIndex(b=>/taz/i.test(b.name));if(i<0){S.brands.push({name:"Taz",color:"#8B5CF6"});i=S.brands.length-1;}return i;}
+// older layouts have no Taz brand: slot it in after Ztech and shift the fans' brand numbers to match
+function tazBrand(){let i=S.brands.findIndex(b=>/taz/i.test(b.name));if(i>=0)return i;
+  const zt=S.brands.findIndex(b=>/ztech/i.test(b.name)),at=zt>=0?zt+1:S.brands.length;
+  S.brands.splice(at,0,{name:"Taz",color:"#8B5CF6"});S.fans.forEach(f=>{if(f.brand>=at)f.brand++;});if(activeBrand>=at)activeBrand++;return at;}
+const isTazBrand=i=>!!(S.brands[i]&&/taz/i.test(S.brands[i].name));
+const fanIsTaz=f=>f.kind==="taz"||isTazBrand(f.brand);
+let lastTazAir=270;
 function nextTazNum(){let n=0;S.fans.forEach(f=>{const m=/^T(\d+)$/.exec(f.label||"");if(m)n=Math.max(n,+m[1]);});return n+1;}
 const DEFAULT_BRANDS=[
-  {name:"ZChill",color:"#2F6BFF"},{name:"Ztech",color:"#F97316"},
+  {name:"ZChill",color:"#2F6BFF"},{name:"Ztech",color:"#F97316"},{name:"Taz",color:"#8B5CF6"},
   {name:"RH",color:"#DC2626"},{name:"BAF",color:"#EAB308"},{name:"GFY",color:"#E05A2B"}
 ];
 const cv=document.getElementById("cv"), ctx=cv.getContext("2d");
@@ -1378,7 +1388,7 @@ function drawScene(c, tx, fanR, dpr, live){
   c.textAlign="center";c.textBaseline="middle";
   const FAN_R0=fanR;
   for(const f of visibleItems("fans")){
-    const fanR=f.kind==="taz"?FAN_R0*0.72:FAN_R0;   // Taz units are small: draw them smaller so a wall of them stays readable
+    const fanR=fanIsTaz(f)?FAN_R0*0.72:FAN_R0;   // Taz units are small: draw them smaller so a wall of them stays readable
     const[x,y]=P.apply(null,fanPos(f));
     if(f.acc>2){const ar=f.acc*u; if(ar>fanR+3*dpr){c.strokeStyle="rgba(255,196,120,.5)";c.fillStyle="rgba(255,196,120,.07)";c.lineWidth=1.2*dpr;c.setLineDash([4*dpr,4*dpr]);
       c.beginPath();c.arc(x,y,ar,0,7);c.fill();c.stroke();c.setLineDash([]);}}
@@ -1396,7 +1406,7 @@ function drawScene(c, tx, fanR, dpr, live){
     const grad=c.createRadialGradient(x-fanR*0.35,y-fanR*0.4,fanR*0.15,x,y,fanR);
     grad.addColorStop(0,lighten(base,0.32)); grad.addColorStop(1,base);
     if(f.status==="Relocate")c.setLineDash([]);
-    c.beginPath();if(f.kind==="taz"){const h=fanR*0.92,rr=fanR*0.3;c.moveTo(x-h+rr,y-h);c.arcTo(x+h,y-h,x+h,y+h,rr);c.arcTo(x+h,y+h,x-h,y+h,rr);c.arcTo(x-h,y+h,x-h,y-h,rr);c.arcTo(x-h,y-h,x+h,y-h,rr);c.closePath();}else c.arc(x,y,fanR,0,7);
+    c.beginPath();if(fanIsTaz(f)){const h=fanR*0.92,rr=fanR*0.3;c.moveTo(x-h+rr,y-h);c.arcTo(x+h,y-h,x+h,y+h,rr);c.arcTo(x+h,y+h,x-h,y+h,rr);c.arcTo(x-h,y+h,x-h,y-h,rr);c.arcTo(x-h,y-h,x+h,y-h,rr);c.closePath();}else c.arc(x,y,fanR,0,7);
     c.fillStyle=grad;c.fill();
     c.lineWidth=1.5*dpr;c.strokeStyle="rgba(0,0,0,.35)";c.stroke();c.setLineDash([]);
     // tag number
@@ -1584,7 +1594,8 @@ function handleTap(sx,sy){
   }
   if(tool==="fan"){
     pushHistory();
-    S.fans.push({id:uid(),x:w[0],y:w[1],brand:activeBrand,status:"Existing",fa:"Needs",dia:"",label:String(S.nextNum++),reloX:null,reloY:null,volt:"",control:"",chain:"",chainPos:"",notes:""});
+    const tz=isTazBrand(activeBrand);
+    S.fans.push(Object.assign({id:uid(),x:w[0],y:w[1],brand:activeBrand,status:"Existing",fa:"Needs",dia:"",label:tz?"T"+nextTazNum():String(S.nextNum++),reloX:null,reloY:null,volt:"",control:"",chain:"",chainPos:"",notes:""},tz?{kind:"taz",air:lastTazAir}:{}));
     render();updateScope();return;
   }
   if(tool==="column"){pushHistory();S.columns.push({id:uid(),x:w[0],y:w[1]});render();return;}
@@ -2075,14 +2086,13 @@ document.getElementById("mFit").addEventListener("click",()=>{closeSheet("layers
 /* ---------- fan sheet ---------- */
 function openFan(f){
   editId=f.id;sel={kind:"fan",id:f.id};refreshCtx();render();
-  document.getElementById("fanTitle").textContent=(f.kind==="taz"?"Taz fan ":"Fan ")+(f.label?("#"+f.label):"");
-  buildSeg("kindSeg",["HVLS fan","Taz fan"],f.kind==="taz"?"Taz fan":"HVLS fan",v=>{pushHistory();if(v==="Taz fan"){f.kind="taz";if(f.air==null)f.air=270;}else{delete f.kind;f.air=null;}openFan(f);render();scheduleSave();});
-  document.getElementById("airWrap").style.display=f.kind==="taz"?"":"none";
-  buildSeg("airSeg",["None"].concat(AIRFLOW.map(o=>o[0])),f.air==null?"None":airName(f.air),v=>{pushHistory();const m=AIRFLOW.find(o=>o[0]===v);f.air=m?m[1]:null;render();scheduleSave();});
+  document.getElementById("fanTitle").textContent=(fanIsTaz(f)?"Taz fan ":"Fan ")+(f.label?("#"+f.label):"");
+  document.getElementById("airWrap").style.display=fanIsTaz(f)?"":"none";
+  buildSeg("airSeg",["None"].concat(AIRFLOW.map(o=>o[0])),f.air==null?"None":airName(f.air),v=>{pushHistory();const m=AIRFLOW.find(o=>o[0]===v);f.air=m?m[1]:null;if(f.air!=null)lastTazAir=f.air;render();scheduleSave();});
   const bs=document.getElementById("brandSwats");bs.innerHTML="";
   S.brands.forEach((b,i)=>{const d=document.createElement("div");d.className="swat"+(i===f.brand?" on":"");
     d.style.background=b.color;const sp=document.createElement("span");sp.textContent=b.name;d.appendChild(sp);
-    d.onclick=()=>{pushHistory();f.brand=i;openFan(f);render();updateScope();};bs.appendChild(d);});
+    d.onclick=()=>{pushHistory();f.brand=i;if(isTazBrand(i)){f.kind="taz";if(f.air==null)f.air=lastTazAir;}else{delete f.kind;f.air=null;}openFan(f);render();updateScope();};bs.appendChild(d);});
   buildSeg("statusSeg",STATUSES,f.status,v=>{pushHistory();f.status=v;if(v!=="Relocate"){f.reloX=null;f.reloY=null;}render();updateScope();});
   buildSeg("faSeg",FAS,f.fa,v=>{pushHistory();f.fa=v;render();updateScope();});
   const VOLTS=["120V","208V","230V","240V","460V","480V","575V"];
@@ -2335,6 +2345,7 @@ function loadSnap(s){
   const opts=s.viewOptions||{};showChains=opts.showChains!==false;showDims=opts.showDims!==false;showBayGrid=opts.showBayGrid!==false;showColOffsets=!!opts.showColOffsets;updateViewLabels();updateLayersUI();
   S={job:s.job,bg:s.bg||null,rooms:s.rooms||[],walls:s.walls||[],fans:s.fans||[],columns:s.columns||[],racking:s.racking||[],devices:s.devices||[],links:s.links||[],taps:s.taps||[],bayGrid:s.bayGrid||null,
      brands:s.brands||JSON.parse(JSON.stringify(DEFAULT_BRANDS)),nextNum:s.nextNum||1,runH:s.runH||null,h3d:s.h3d||null};
+  tazBrand();
   view=s.view||{x:innerWidth/2,y:innerHeight/2,scale:1};undoStack=[];redoStack=[];sel=null;refreshUndo();
   document.getElementById("jobName").textContent=S.job;updatePhotoMenu();
   loadBg(()=>render());render();updateScope();refreshFanSwatch();refreshCtx();
@@ -2728,7 +2739,7 @@ function flowBuild(isExtra){
   const j=FGTStore.current()||{};
   flowOpen('<h2>How do you want to build the layout?</h2><p class="lead">'+esc(j.name||S.job)+(isExtra?' · '+esc(S.job):'')+'</p>'
     +'<div class="grp">Upload a print</div>'
-    +'<div class="tri"><button type="button" id="bPhoto"><i>📷</i>Take photo</button><button type="button" id="bPic"><i>🖼️</i>Picture</button><button type="button" id="bFile"><i>📄</i>PDF / file</button></div>'
+    +'<div class="tri"><button type="button" id="bPhoto"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg>Take photo</button><button type="button" id="bPic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="M20.5 16l-5-5-8 8"/></svg>Picture</button><button type="button" id="bFile"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 13h6M9 16.5h6"/></svg>PDF / file</button></div>'
     +'<p class="lead" style="margin:8px 0 0;font-size:13px">Finds the colored fan symbols and walls on the print and builds it to scale.</p>'
     +'<div class="grp">Or make the outside walls</div>'
     +'<button class="big" id="bSize">Building size in feet<small>Width × length — drag corners after for an L-shape</small></button>'
@@ -2889,9 +2900,10 @@ function peGroupChips(){
   PE.groups.forEach((g,i)=>{const b=document.createElement("button");b.type="button";b.className="grp"+(g.on?" on":"");
     b.innerHTML=(g.kind==="taz"?"▭ Taz":"✳ HVLS")+" · "+PE.fans.filter(f=>f.gi===i).length;
     b.onclick=()=>{g.on=!g.on;b.classList.toggle("on",g.on);peDraw();};cbox.appendChild(b);});
-  document.getElementById("peAirWrap").classList.toggle("show",PE.groups.some(g=>g.kind==="taz")||PE.fans.some(f=>f.kind==="taz"));
+  const anyTaz=PE.groups.some(g=>g.kind==="taz")||PE.fans.some(f=>f.kind==="taz");
+  document.getElementById("peAirWrap").classList.toggle("show",anyTaz);document.getElementById("peAirHint").hidden=!anyTaz;
 }
-function peAirSeg(){buildSeg("peAir",["–"].concat(AIRFLOW.map(o=>o[0])),PE.air==null?"–":airName(PE.air),v=>{const m=AIRFLOW.find(o=>o[0]===v);PE.air=m?m[1]:null;});}
+function peAirSeg(){buildSeg("peAir",["–"].concat(AIRFLOW.map(o=>o[0])),PE.air==null?"–":airName(PE.air),v=>{const m=AIRFLOW.find(o=>o[0]===v);PE.air=m?m[1]:null;PE.fans.forEach(f=>{if(f.kind==="taz")f.air=PE.air;});peDraw();});}
 function peStartFind(kind){
   PE.pick=PE.pick===kind?null:kind;
   document.getElementById("peFindHvls").classList.toggle("on",PE.pick==="hvls");document.getElementById("peFindTaz").classList.toggle("on",PE.pick==="taz");
@@ -2909,8 +2921,8 @@ function peFindAt(x,y){
     const hits=[];for(const h of r.hits){if(h.s<0.8)break;if(hits.length&&hits[hits.length-1].s-h.s>0.05)break;hits.push(h);}
     if(!hits.length){st.textContent="Couldn't pick out a symbol there. Zoom in and tap right on it.";return;}
     const gi=PE.groups.length;PE.groups.push({kind,on:true});PE.lastKind=kind;let n=0;
-    hits.forEach(h=>{if(PE.fans.some(f=>!f.off&&Math.hypot(f.x-h.x,f.y-h.y)<Math.max(f.d,h.d)*0.5))return;PE.fans.push({x:h.x,y:h.y,d:h.d,ci:-9,gi,kind,off:false});n++;});
-    if(kind==="taz"&&PE.air==null){PE.air=270;peAirSeg();}
+    hits.forEach(h=>{if(PE.fans.some(f=>!f.off&&Math.hypot(f.x-h.x,f.y-h.y)<Math.max(f.d,h.d)*0.5))return;PE.fans.push({x:h.x,y:h.y,d:h.d,ci:-9,gi,kind,air:kind==="taz"?PE.air:null,off:false});n++;});
+    if(kind==="taz"&&PE.air==null){PE.air=lastTazAir;peAirSeg();}
     if(!PE.boxMoved){const fs=PE.fans.filter(f=>!f.off&&peShown(f));PE.box=fs.some(f=>f.ci>=0)?guessBox(PR.det,fs):frameAround(PR.det,fs);}
     st.textContent="Found "+n+" "+(kind==="taz"?"Taz":"HVLS")+" symbol"+(n===1?"":"s")+". Tap any dot that isn't one to take it out.";
     peGroupChips();peDraw();
@@ -2930,6 +2942,9 @@ function peDraw(){
     const col=f.gi!=null?(f.kind==="taz"?"#8B5CF6":"#0EA5E9"):f.ci<0?(f.kind==="taz"?"#8B5CF6":"#FF7A1A"):d.colors[f.ci].hex;
     if(f.kind==="taz")el("rect",{x:f.x-r,y:f.y-r,width:2*r,height:2*r,rx:r*0.25,fill:on?"rgba(255,255,255,.15)":"rgba(0,0,0,.35)",stroke:on?col:"#888","stroke-width":(on?4:2)*u});
     else el("circle",{cx:f.x,cy:f.y,r,fill:on?"rgba(255,255,255,.15)":"rgba(0,0,0,.35)",stroke:on?col:"#888","stroke-width":(on?4:2)*u});
+    if(on&&f.kind==="taz"&&f.air!=null){const a=f.air*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),r0=r+2*u,r1=r+26*u,hw=6*u;
+      el("line",{x1:f.x+ca*r0,y1:f.y+sa*r0,x2:f.x+ca*r1,y2:f.y+sa*r1,stroke:"#8B5CF6","stroke-width":4*u,"stroke-linecap":"round"});
+      el("path",{d:"M"+(f.x+ca*(r1+hw*1.6))+" "+(f.y+sa*(r1+hw*1.6))+"L"+(f.x+ca*r1-sa*hw)+" "+(f.y+sa*r1+ca*hw)+"L"+(f.x+ca*r1+sa*hw)+" "+(f.y+sa*r1-ca*hw)+"Z",fill:"#8B5CF6"});}
     if(!on){el("line",{x1:f.x-r*.6,y1:f.y-r*.6,x2:f.x+r*.6,y2:f.y+r*.6,stroke:"#888","stroke-width":2.5*u});el("line",{x1:f.x+r*.6,y1:f.y-r*.6,x2:f.x-r*.6,y2:f.y+r*.6,stroke:"#888","stroke-width":2.5*u});}});
   [["x0","y0"],["x1","y0"],["x1","y1"],["x0","y1"]].forEach(([kx,ky])=>{const h=el("circle",{cx:b[kx],cy:b[ky],r:13*u,fill:"#FF7A1A",stroke:"#231200","stroke-width":2*u,class:"h"});h.dataset.kx=kx;h.dataset.ky=ky;});
   peNote();
@@ -2965,8 +2980,10 @@ function peNote(){
     const[x,y]=pt(e),u=peUnit();
     if(PE.pick){peFindAt(x,y);return;}
     const hit=PE.fans.filter(peShown).map(f=>({f,dd:Math.hypot(f.x-x,f.y-y)})).filter(o=>o.dd<=Math.max(o.f.d/2+6*u,16*u)).sort((a,b)=>a.dd-b.dd)[0];
+    if(!document.getElementById("peCompass").hidden){peCompassClose();return;}
+    if(hit&&hit.f.kind==="taz"&&!hit.f.off&&peLive().includes(hit.f)){peCompassOpen(hit.f);return;}
     if(hit){if(hit.f.ci===-1)PE.fans.splice(PE.fans.indexOf(hit.f),1);else hit.f.off=!hit.f.off;}
-    else{const b=PE.box;if(x>b.x0&&x<b.x1&&y>b.y0&&y<b.y1){const md=PE.fans.length?PE.fans.map(f=>f.d).sort((a,b)=>a-b)[PE.fans.length>>1]:24*u;PE.fans.push({x,y,d:md,ci:-1,kind:PE.lastKind||"hvls",off:false});}}
+    else{const b=PE.box;if(x>b.x0&&x<b.x1&&y>b.y0&&y<b.y1){const md=PE.fans.length?PE.fans.map(f=>f.d).sort((a,b)=>a-b)[PE.fans.length>>1]:24*u;const k=PE.lastKind||"hvls";PE.fans.push({x,y,d:md,ci:-1,kind:k,air:k==="taz"?(PE.air!=null?PE.air:lastTazAir):null,off:false});}}
     peDraw();
   };
   svg.addEventListener("pointerup",up);svg.addEventListener("pointercancel",up);
@@ -2976,7 +2993,20 @@ document.getElementById("peZoom").addEventListener("click",()=>{
   PE.zoom=PE.zoom>=3?1:PE.zoom+1;document.getElementById("peZoomBox").style.width=(PE.zoom*100)+"%";
   document.getElementById("peZoom").textContent=PE.zoom>=3?"Zoom –":"Zoom +";requestAnimationFrame(peDraw);
 });
-function peClose(){document.getElementById("prEdit").hidden=true;document.getElementById("peImg").removeAttribute("src");document.getElementById("peSvg").innerHTML="";}
+function peCompassOpen(f){
+  const c=document.getElementById("peCompass"),R=60;c.innerHTML="";
+  // centred on the symbol (see-through middle) but kept inside the picture
+  const box=document.getElementById("peZoomBox").getBoundingClientRect(),px=f.x/PR.det.w*box.width,py=f.y/PR.det.h*box.height;
+  c.style.left=Math.max(84,Math.min(box.width-84,px))+"px";c.style.top=Math.max(84,Math.min(box.height-84,py))+"px";
+  AIRFLOW.forEach(([lbl,deg])=>{const b=document.createElement("button");b.type="button";b.textContent=lbl;b.className=f.air===deg?"on":"";
+    const a=deg*Math.PI/180;b.style.left=(84+Math.cos(a)*R)+"px";b.style.top=(84+Math.sin(a)*R)+"px";
+    b.onclick=e=>{e.stopPropagation();if(Date.now()-PE.compassAt<400)return;f.air=deg;lastTazAir=deg;peCompassClose();peDraw();};c.appendChild(b);});
+  const m=document.createElement("button");m.type="button";m.className="mid";m.textContent="✕ Not a fan";m.style.left="84px";m.style.top="172px";
+  m.onclick=e=>{e.stopPropagation();if(Date.now()-PE.compassAt<400)return;if(f.ci===-1)PE.fans.splice(PE.fans.indexOf(f),1);else f.off=true;peCompassClose();peDraw();};c.appendChild(m);
+  c.hidden=false;PE.compassAt=Date.now();   // the tap that opened it must not also press a button under the finger
+}
+function peCompassClose(){const c=document.getElementById("peCompass");c.hidden=true;c.innerHTML="";}
+function peClose(){peCompassClose();document.getElementById("prEdit").hidden=true;document.getElementById("peImg").removeAttribute("src");document.getElementById("peSvg").innerHTML="";}
 document.getElementById("peCancel").addEventListener("click",()=>{peClose();PR=null;});
 document.getElementById("peBg").addEventListener("click",()=>{if(!PR)return;const c=PR.canvas;peClose();PR=null;setPlanBackground(c);uiAlert("Print added behind the layout. Enter a known distance in feet, then tap its two ends to set the scale.");});
 document.getElementById("peGo").addEventListener("click",()=>{
@@ -3002,7 +3032,7 @@ document.getElementById("peGo").addEventListener("click",()=>{
   fans.sort((a,c)=>Math.abs(a.y-c.y)>md*0.8?a.y-c.y:a.x-c.x);
   let tn=nextTazNum();const tb=fans.some(f=>f.kind==="taz")?tazBrand():0;
   fans.forEach(f=>{const taz=f.kind==="taz";S.fans.push(Object.assign({id:uid(),x:X(f.x),y:Y(f.y),brand:taz?tb:activeBrand,status:"New",fa:"Needs",dia:taz?"":PE.dia+" ft",label:taz?"T"+(tn++):String(S.nextNum++),reloX:null,reloY:null,volt:"",control:"",chain:"",chainPos:"",
-    notes:"From job print"+(f.ci>=0?" · "+hueName(d.colors[f.ci].hue)+" symbol":"")},taz?{kind:"taz",air:PE.air}:{}));});
+    notes:"From job print"+(f.ci>=0?" · "+hueName(d.colors[f.ci].hue)+" symbol":"")},taz?{kind:"taz",air:f.air!=null?f.air:PE.air}:{}));});
   peClose();PR=null;
   loadBg(()=>{fitAll();render();});updatePhotoMenu();updateScope();refreshCtx();refreshFanSwatch();scheduleSave();
   const nT=fans.filter(f=>f.kind==="taz").length;
@@ -3286,7 +3316,7 @@ async function buildPDF(status){
     doc.setFontSize(9);
     for(const f of sortFans()){
       const brand=S.brands[f.brand]?S.brands[f.brand].name:'Unknown';
-      const line=['#'+(f.label||''),f.kind==='taz'?'Taz fan'+(f.air!=null?' airflow '+['right','down-right','down','down-left','left','up-left','up','up-right'][Math.round(f.air/45)%8]:''):'',brand,f.dia||'Size not checked',f.volt||'Voltage not checked',f.control||'Control not checked',f.fa+' FA',f.status, f.chain?('Chain '+f.chain+' / '+(f.chainPos||'?')):'',f.notes||''].filter(Boolean).join(' | ');
+      const line=['#'+(f.label||''),fanIsTaz(f)?'Taz fan'+(f.air!=null?' airflow '+['right','down-right','down','down-left','left','up-left','up','up-right'][Math.round(f.air/45)%8]:''):'',brand,f.dia||'Size not checked',f.volt||'Voltage not checked',f.control||'Control not checked',f.fa+' FA',f.status, f.chain?('Chain '+f.chain+' / '+(f.chainPos||'?')):'',f.notes||''].filter(Boolean).join(' | ');
       const lines=doc.splitTextToSize(line,540);const height=lines.length*12+12;
       if(y+height>744){doc.addPage();y=48;}doc.text(lines,36,y);y+=height;
     }
@@ -3299,7 +3329,7 @@ async function buildPDF(status){
 function exportCSV(){
   const head=["Tag","Type","Airflow","Brand","Size","Voltage","Control","Chain","ChainPos","FA","Status","Notes"];
   const rows=[head];
-  sortFans().forEach(f=>rows.push([f.label||"",f.kind==="taz"?"Taz":"HVLS",airName(f.air),S.brands[f.brand]?S.brands[f.brand].name:"",f.dia||"",f.volt||"",f.control||"",f.chain||"",f.chainPos||"",f.fa,f.status,(f.notes||"").replace(/\s+/g," ").trim()]));
+  sortFans().forEach(f=>rows.push([f.label||"",fanIsTaz(f)?"Taz":"HVLS",airName(f.air),S.brands[f.brand]?S.brands[f.brand].name:"",f.dia||"",f.volt||"",f.control||"",f.chain||"",f.chainPos||"",f.fa,f.status,(f.notes||"").replace(/\s+/g," ").trim()]));
   const csv=rows.map(r=>r.map(v=>{v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(",")).join("\r\n");
   const blob=new Blob([csv],{type:"text/csv"});const fname=(S.job.replace(/[^\w]+/g,"_")||"fan_schedule")+".csv";
   const file=new File([blob],fname,{type:"text/csv"});
