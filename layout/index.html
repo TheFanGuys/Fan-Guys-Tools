@@ -472,9 +472,10 @@ body.shared .bar .job .name::after{content:""}
     <button class="btn" id="bOutAddr">From address…</button>
   </div>
   <div class="row">
+    <button class="btn" id="bOutHere">Building I'm in (GPS)</button>
     <button class="btn" id="bOutGps">Walk corners (GPS)</button>
-    <button class="btn" id="bOutPrint">From a print…</button>
   </div>
+  <div class="field"><button class="btn" id="bOutPrint">From a print…</button></div>
 </div>
 
 <!-- Column grid sheet -->
@@ -1809,6 +1810,7 @@ document.getElementById("addWallTool").addEventListener("click",()=>{closeTrays(
 document.getElementById("bOutSize").addEventListener("click",()=>{closeTrays();startShell();openBuilding();});
 document.getElementById("bOutAddr").addEventListener("click",()=>{closeTrays();startShell();openAddress();});
 document.getElementById("bOutGps").addEventListener("click",()=>{closeTrays();startShell();startGPSCorners();});
+document.getElementById("bOutHere").addEventListener("click",()=>{closeTrays();startShell();findBuildingHere();});
 document.getElementById("bOutPrint").addEventListener("click",()=>{closeTrays();pickPrint("file");});
 /* ---------- GPS walk & drop ---------- */
 let gpsWatchId=null, gpsLast=null, gpsRef=null, gpsCorners=null;
@@ -1924,12 +1926,27 @@ async function findBuildingByAddress(){
     if(!gj||!gj.length){setAddrStatus("Couldn't find that address. Check spelling, or try the street + city.");return;}
     const lat=parseFloat(gj[0].lat), lng=parseFloat(gj[0].lon);
     setAddrStatus("Found it — checking for a building outline…");
+    const r=await buildingAt(lat,lng,false);
+    if(r!=="ok"){setAddrStatus("Found the address, but no building outline is mapped here. Use Building size in feet, or walk the corners with GPS.");return;}
+    setAddrStatus("");
+    closeSheet("addr");
+  }catch(e){setAddrStatus("Lookup failed — check your internet. (Online lookups don't work in the in-app preview, only your published site.)");}
+}
+/* the mapped building (OpenStreetMap) at a spot; standingThere = GPS: it must contain or nearly touch the spot */
+async function buildingAt(lat,lng,standingThere){
     const oq="[out:json][timeout:25];(way(around:150,"+lat+","+lng+")[building];);out geom;";
     const opRes=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",headers:{"Content-Type":"text/plain"},body:oq});
     const oj=await opRes.json();
     const ways=((oj&&oj.elements)||[]).filter(e=>e.type==="way"&&e.geometry&&e.geometry.length>=4);
-    if(!ways.length){setAddrStatus("Found the address, but no building outline is mapped here. Load a Google Maps satellite screenshot as a Photo and trace it.");return;}
+    if(!ways.length)return "none";
     let primary=ways.find(w=>pointInPoly(lng,lat,w.geometry));
+    if(!primary&&standingThere){   // GPS can be a little off: take the nearest building within ~60 m
+      const mLat=111320,mLng=111320*Math.cos(lat*Math.PI/180);
+      const dist=w=>Math.min(...w.geometry.map(g=>Math.hypot((g.lat-lat)*mLat,(g.lon-lng)*mLng)));
+      const near=ways.map(w=>({w,d:dist(w)})).sort((a,b)=>a.d-b.d)[0];
+      if(!near||near.d>60)return "far";
+      primary=near.w;
+    }
     if(!primary)primary=ways.reduce((a,b)=>polyArea(b.geometry)>polyArea(a.geometry)?b:a);
     // flood-fill the connected complex: keep buildings whose footprints touch/are within ~13m
     const margin=0.00012;
@@ -1940,9 +1957,22 @@ async function findBuildingByAddress(){
       for(const w of ways){if(used.has(w))continue;
         if(group.some(g=>near(bb(g),bb(w)))){group.push(w);used.add(w);added=true;}}}
     drawOsmBuildings(group,lat,lng);
-    setAddrStatus("");
-    closeSheet("addr");
-  }catch(e){setAddrStatus("Lookup failed — check your internet. (Online lookups don't work in the in-app preview, only your published site.)");}
+    return "ok";
+}
+/* By GPS: find where you are and map the building you're standing in */
+function findBuildingHere(){
+  if(!navigator.geolocation){uiAlert("This phone can't share its location here. Use the address or building size instead.");return;}
+  showBanner("Finding where you are…");
+  navigator.geolocation.getCurrentPosition(async p=>{
+    const lat=p.coords.latitude,lng=p.coords.longitude,acc=Math.round((p.coords.accuracy||0)*3.28084);
+    showBanner("Got your spot (±"+acc+" ft). Looking up the building…");
+    try{
+      const r=await buildingAt(lat,lng,true);hideBanner();
+      if(r==="ok"){showBanner("Building outline from the map. Drag a corner if anything's off, then Done.");setTimeout(hideBanner,5000);}
+      else uiConfirm("No mapped building where you're standing"+(acc>150?" (your GPS is rough right now: ±"+acc+" ft)":"")+". Walk the outside corners with GPS instead?",()=>startGPSCorners(),"Walk corners");
+    }catch(e){hideBanner();uiAlert("Couldn't reach the map. Check your signal and try again, or use Building size in feet.");}
+  },e=>{hideBanner();uiAlert(e.code===1?"Location is blocked for this app. Allow it in Settings → Privacy & Security → Location Services → Safari Websites, then try again.":"Couldn't get your location. Step outside or near a door and try again.");},
+  {enableHighAccuracy:true,timeout:20000,maximumAge:5000});
 }
 function drawOsmBuildings(group,refLat,refLng){
   pushHistory();
@@ -2672,7 +2702,7 @@ function flowBuild(isExtra){
     +'<div class="grp">Or make the outside walls</div>'
     +'<button class="big" id="bSize">Building size in feet<small>Width × length — drag corners after for an L-shape</small></button>'
     +'<button class="big" id="bAddr">By address<small>'+esc([j.street,j.city].filter(Boolean).join(", ")||"Pulls the outline from the map")+'</small></button>'
-    +'<button class="big" id="bGps">By GPS<small>Walk to each outside corner and tap Drop</small></button>'
+    +'<button class="big" id="bGps">By GPS<small>Finds the building you\'re standing in. Best for a standalone building</small></button>'
     +'<button class="big" id="bDraw">Draw it myself<small>Tap the corners on screen</small></button>'
     +'<button class="link" id="bSkip">Skip for now – open a blank layout</button>',
     isExtra?'':'Step 2 of 2', null);
@@ -2682,7 +2712,7 @@ function flowBuild(isExtra){
   document.getElementById("bFile").onclick=go(()=>pickPrint("file"));
   document.getElementById("bSize").onclick=go(()=>{startShell();openBuilding();});
   document.getElementById("bAddr").onclick=go(()=>{startShell();openAddress();});
-  document.getElementById("bGps").onclick=go(()=>{startShell();startGPSCorners();});
+  document.getElementById("bGps").onclick=go(()=>{startShell();findBuildingHere();});
   document.getElementById("bDraw").onclick=go(()=>{startShell();setTool("wall");});
   document.getElementById("bSkip").onclick=go(()=>{});
 }

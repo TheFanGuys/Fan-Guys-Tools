@@ -71,7 +71,7 @@
     comps = comps.filter(o => Math.max(o.x1 - o.x0, o.y1 - o.y0) >= minD && o.px >= 20);
     // fan symbols are about as wide as tall and solid in the middle (spokes or blades meet there);
     // number boxes are hollow, text like "105ft" is long and thin, dimension lines are thin
-    const looksLikeFan = b => { const w = b.x1 - b.x0 + 1, h = b.y1 - b.y0 + 1; return Math.max(w, h) / Math.min(w, h) <= 1.6 && centerFill(mask, W, b) >= 0.2; };
+    const looksLikeFan = b => { const w = b.x1 - b.x0 + 1, h = b.y1 - b.y0 + 1; return Math.max(w, h) / Math.min(w, h) <= 1.6 && centerFill(mask, W, b) >= 0.12; };
     comps = comps.filter(o => {
       if (looksLikeFan(o.big)) return true;            // the symbol alone (a label may sit next to it)
       if (looksLikeFan(o)) { o.big = { x0: o.x0, y0: o.y0, x1: o.x1, y1: o.y1, px: o.px }; return true; }  // symbol drawn in pieces
@@ -86,7 +86,7 @@
       .map(o => ({ x: (o.big.x0 + o.big.x1) / 2, y: (o.big.y0 + o.big.y1) / 2, d: dim(o) }));
   }
   function centerFill(mask, W, b) {
-    const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, r = Math.max(1.5, Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.12);
+    const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, r = Math.max(1.5, Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.18);
     let n = 0, hit = 0;
     for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
       if ((x - cx) ** 2 + (y - cy) ** 2 > r * r) continue;
