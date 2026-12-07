@@ -2437,9 +2437,12 @@ document.getElementById("mPhoto").addEventListener("click",()=>{closeSheet("menu
 
 /* ---------- 3D view (layout/3d.html in a full-screen frame) ---------- */
 let v3dFrame=null;
+function plan3D(){return clone({job:S.job,fans:S.fans,walls:S.walls,columns:S.columns,racking:S.racking,rooms:S.rooms,devices:S.devices,brands:S.brands,h3d:S.h3d||null});}
 function open3D(){
   if(v3dFrame)return;
   try{saveAll();}catch(e){}
+  /* Open 3D as its own page. iPhone Safari can miss taps inside a full-screen frame (worst after the keyboard was up). */
+  try{sessionStorage.setItem("fg3d-plan",JSON.stringify(plan3D()));sessionStorage.removeItem("fg3d-heights");location.assign("3d.html");return;}catch(e){}
   const fr=document.createElement("iframe");
   fr.src="3d.html";fr.title="3D view";
   fr.style.cssText="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9999;background:#0E1117";
@@ -2450,7 +2453,7 @@ addEventListener("message",e=>{
   if(!v3dFrame||e.source!==v3dFrame.contentWindow||e.origin!==location.origin||!e.data)return;
   const t=e.data.type;
   if(t==="fg3d-ready"){
-    const plan=clone({job:S.job,fans:S.fans,walls:S.walls,columns:S.columns,racking:S.racking,rooms:S.rooms,devices:S.devices,brands:S.brands,h3d:S.h3d||null});
+    const plan=plan3D();
     v3dFrame.contentWindow.postMessage({type:"fg3d-load",plan},location.origin);
   }else if(t==="fg3d-heights"&&e.data.h3d){
     const h=e.data.h3d,ok=["ceil","drop","rack","cov"].every(k=>typeof h[k]==="number"&&isFinite(h[k]));
@@ -2458,6 +2461,14 @@ addEventListener("message",e=>{
   }else if(t==="fg3d-close")close3D();
 });
 document.getElementById("view3dBtn").addEventListener("click",open3D);
+/* Heights changed on the 3D page come back through session storage. */
+function take3DHeights(){
+  let d=null;try{d=JSON.parse(sessionStorage.getItem("fg3d-heights")||"null");sessionStorage.removeItem("fg3d-heights");}catch(e){}
+  if(!d||!d.h3d||VIEWONLY||d.job!==S.job)return;
+  const h=d.h3d,ok=["ceil","drop","rack","cov"].every(k=>typeof h[k]==="number"&&isFinite(h[k]));
+  if(ok){S.h3d={ceil:h.ceil,drop:h.drop,rack:h.rack,cov:h.cov};scheduleSave();}
+}
+addEventListener("pageshow",()=>{take3DHeights();render();});
 
 /* ---------- Build plan from a job print ---------- */
 async function closePdf(pdf){try{if(pdf.destroy)await pdf.destroy();else if(pdf.loadingTask&&pdf.loadingTask.destroy)await pdf.loadingTask.destroy();else if(pdf.cleanup)await pdf.cleanup();}catch(e){}}
