@@ -199,7 +199,7 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
 <div id="colReadout"></div>
 <div id="shellBar">
   <span>Editing exterior shell</span>
-  <button id="shellTools">Tools</button>
+  <button id="shellTools">Size / address</button>
   <button id="shellSave" class="primary">Save &amp; exit</button>
 </div>
 
@@ -214,14 +214,13 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
 
 <div id="dock">
   <button class="tool active" data-tool="pan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>Move</button>
-  <button class="tool" id="addBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add</button>
+  <button class="tool" id="tFan" data-tool="fan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 10C11 6 12 3 14 3s2 4-2 7M14 12c4-1 7 0 7 2s-4 2-7-2M12 14c1 4 0 7-2 7s-2-4 2-7M10 12c-4 1-7 0-7-2s4-2 7 2"/></svg>Fan</button>
+  <button class="tool" data-tool="wire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h6V6h4"/></svg>Wire</button>
   <button class="tool" data-tool="wall"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V8l8-4 8 4v12"/></svg>Wall</button>
-  <button class="tool" id="tPhoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="M21 16l-5-5-9 8.5"/></svg>Photo</button>
+  <button class="tool" id="addBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add</button>
   <button class="tool" id="tLayers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg>Layers</button>
-  <button class="tool" id="tFit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4"/></svg>Fit</button>
 </div>
 
-<input type="file" id="photoInput" accept="image/*,application/pdf,.pdf" style="display:none">
 <input type="file" id="printInput" accept="application/pdf,.pdf,image/*" style="display:none">
 <input type="file" id="restoreInput" accept="application/json,.json" style="display:none">
 <input type="file" id="jobImportInput" accept="application/json,.json,.lpjob" style="display:none">
@@ -233,8 +232,6 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
     <button class="btn" id="bgRotate">Rotate 90°</button>
     <button class="btn primary" id="bgDone">Done</button>
   </div>
-  <div class="r"><label for="bgWidthFeet">Full image width (ft)</label><input class="inp" type="number" id="bgWidthFeet" min="0.1" step="0.1" placeholder="Measured building width"></div>
-  <button class="btn" id="bgCalibrate">Set scale from measured width</button>
   <div class="r"><label for="bgKnownFeet">Known distance (ft)</label><input class="inp" type="number" id="bgKnownFeet" min="0.1" step="0.1" placeholder="e.g. 40"></div>
   <button class="btn primary" id="bgTwoPoint">Tap two points on the drawing</button>
   <button class="btn" id="bgLock">Lock drawing</button>
@@ -293,8 +290,19 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
   <div class="grab"></div>
   <h3>Plans for this project</h3>
   <div class="field"><button class="btn primary" id="newJob">+ New plan</button></div>
-  <div class="field"><button class="btn" id="jobsEditShell">Edit building shell…</button></div>
   <div class="list" id="jobsList"></div>
+</div>
+
+<!-- Start a plan sheet -->
+<div class="scrim" id="startScrim"></div>
+<div class="sheet" id="startSheet" inert aria-hidden="true">
+  <div class="grab"></div>
+  <h3>How do you want to start?</h3>
+  <div class="field"><button class="btn primary" id="stPrint">From the job print (PDF or photo)</button></div>
+  <p class="hint">Finds colored fan symbols and walls on the print and builds the plan to scale.</p>
+  <div class="field"><button class="btn" id="stDraw">Draw it myself</button></div>
+  <div class="field"><button class="btn" id="stSize">From building size or address</button></div>
+  <button class="btn" id="stLater" style="margin-top:6px">Blank plan</button>
 </div>
 
 <!-- Menu sheet -->
@@ -302,22 +310,18 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
 <div class="sheet" id="menuSheet">
   <div class="grab"></div>
   <h3>Menu</h3>
-  <div class="mhead">Share &amp; export</div>
-  <div class="field"><button class="btn primary" id="mShare">Share image</button></div>
-  <div class="field"><button class="btn primary" id="mLink">Share interactive link</button></div>
-  <div class="row"><button class="btn" id="mJobSend">Send job + photos</button><button class="btn" id="mJobImport">Import job</button></div>
-  <div class="row"><button class="btn" id="mPdf">PDF / print</button><button class="btn" id="mCsv">Schedule (CSV)</button></div>
-  <div class="mhead">This job</div>
-  <div class="field"><button class="btn primary" id="mPrintBuild">Build plan from job print (PDF)…</button></div>
-  <div class="field"><button class="btn" id="mImportPlanImage">Import PDF / photo floor plan (background only)</button></div>
-  <div class="row"><button class="btn" id="mAutoFans">Auto-place fans…</button><button class="btn" id="m3d">3D view</button></div>
-  <div class="field"><button class="btn" id="mShell">Building shell / exterior…</button></div>
-  <div class="row"><button class="btn" id="mRename">Rename</button><button class="btn" id="mRotate">Rotate plan</button></div>
-  <div class="row"><button class="btn" id="mTidy">Remove strays…</button><button class="btn" id="mBrands">Brands</button></div>
-  <div class="field"><button class="btn danger" id="mClear">Clear this plan</button></div>
-  <button class="btn" id="mPhoto" style="display:none">Adjust photo</button>
-  <div class="mhead">This project’s plans (backup)</div>
-  <div class="row"><button class="btn" id="mBackup">Back up plans</button><button class="btn" id="mRestore">Restore</button></div>
+  <div class="mhead">Share</div>
+  <div class="row"><button class="btn primary" id="mPdf">PDF</button><button class="btn" id="mShare">Image</button><button class="btn" id="mLink">Link</button></div>
+  <div class="field"><button class="btn" id="mCsv">Fan schedule (CSV)</button></div>
+  <div class="mhead">This plan</div>
+  <div class="row"><button class="btn" id="mPrint">Job print…</button><button class="btn" id="mAutoFans">Auto-place fans…</button></div>
+  <div class="row"><button class="btn" id="mShell">Building outline…</button><button class="btn" id="mRotate">Rotate</button></div>
+  <div class="row"><button class="btn" id="mRename">Rename</button><button class="btn" id="mBrands">Brands</button></div>
+  <button class="btn" id="mPhoto" style="display:none;margin-bottom:10px">Adjust print / photo &amp; scale</button>
+  <div class="row"><button class="btn" id="mTidy">Remove strays…</button><button class="btn danger" id="mClear">Clear plan</button></div>
+  <div class="mhead">Files</div>
+  <div class="row"><button class="btn" id="mSaveFile">Save to file</button><button class="btn" id="mOpenFile">Open file</button></div>
+  <p class="hint">Save to file keeps this plan with its photos, to send or keep. Open file takes a saved plan or an older Layout backup.</p>
   <div class="mhead">Help</div>
   <div class="field"><button class="btn" id="mHelp">Help &amp; tour</button></div>
   <div class="legend">
@@ -326,7 +330,7 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
     <span><span class="ring" style="border-color:var(--warn)"></span>Maybe FA</span>
     <span>Dashed = relocate</span>
   </div>
-  <p class="hint" style="margin-top:14px;text-align:center;opacity:.7;">Build 2026.06.21w · Hops in SVG/PDF export too</p>
+  <p class="hint" style="margin-top:14px;text-align:center;opacity:.7;">Build 2026.12.07 · Simpler layout</p>
 </div>
 
 <!-- Help & tour wizard (live guide, pinned top) -->
@@ -351,7 +355,8 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
 <div class="sheet" id="layersSheet">
   <div class="grab"></div>
   <h3>Layers &amp; view</h3><div id="objectLayers"></div>
-  <p class="hint">Toggle what shows on the plan.</p>
+  <div class="field"><button class="btn" id="mFit">Fit plan to screen</button></div>
+  <p class="hint">Tip: double-tap an empty spot with Move to fit the plan. Toggle what shows on the plan below.</p>
   <div class="field"><button class="btn" id="mChains">Hide chain links</button></div>
   <div class="field"><button class="btn" id="mDims">Hide dimensions</button></div>
   <div class="field"><button class="btn" id="mBayGrid">Hide column grid</button></div>
@@ -365,13 +370,10 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
 <div class="scrim" id="shellScrim"></div>
 <div class="sheet" id="shellSheet">
   <div class="grab"></div>
-  <h3>Building shell (exterior)</h3>
-  <p class="hint">Build or change the outside walls of the building. Come back any time to add a wing or edit the outline.</p>
-  <div class="field"><button class="btn primary" id="addBuilding">Building from size (ft)…</button></div>
-  <div class="field"><button class="btn" id="shellTrace">Trace outline — walk the corners…</button></div>
-  <div class="field"><button class="btn" id="addAddress">Building from address…</button></div>
-  <div class="field"><button class="btn" id="shellDraw">Draw / edit walls by hand</button></div>
-  <button class="btn primary" id="shellDone">Close</button>
+  <h3>Building outline</h3>
+  <p class="hint">Draw or fix the outside walls with the Wall button below (Square keeps corners at 90°, or type feet + an arrow). Or build the box for you:</p>
+  <div class="row"><button class="btn" id="addBuilding">From size (ft)…</button><button class="btn" id="addAddress">From address…</button></div>
+  <button class="btn primary" id="shellDone">Done</button>
 </div>
 
 <!-- Add sheet -->
@@ -380,7 +382,6 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
   <div class="grab"></div>
   <h3>Add to plan</h3>
   <div class="mhead">Fans</div>
-  <div class="field"><button class="btn primary" id="addFan">Fan</button></div>
   <div class="field"><button class="btn" id="addGps">Walk &amp; drop (GPS)…</button></div>
   <div class="mhead">Power &amp; control</div>
   <div class="row">
@@ -392,18 +393,15 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
     <button class="btn" id="addController">Master controller</button>
   </div>
   <div class="field"><button class="btn" id="addKeypad">Keypad</button></div>
-  <div class="mhead">Wiring</div>
-  <div class="field"><button class="btn" id="addWire">FA / comm wire…</button></div>
   <div class="mhead">Structure</div>
   <div class="row">
     <button class="btn" id="addRoom">Room</button>
-    <button class="btn" id="addWallTool">Wall</button>
+    <button class="btn" id="addRack">Racking &amp; fills</button>
   </div>
   <div class="row">
     <button class="btn" id="addColumn">Column</button>
     <button class="btn" id="addColGrid">Column grid…</button>
   </div>
-  <div class="field"><button class="btn" id="addRack">Racking &amp; fills</button></div>
 </div>
 
 <!-- Column grid sheet -->
@@ -469,6 +467,7 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
     <button class="btn" id="prCancel">Cancel</button>
     <button class="btn primary" id="prGo">Build plan</button>
   </div>
+  <button class="btn" id="prBgOnly" style="margin-top:10px">Just show it behind the plan (no fans or walls)</button>
 </div>
 
 <!-- Auto-place fans sheet -->
@@ -562,7 +561,7 @@ let S=blankState();
 let bgImg=null;
 let view={x:0,y:0,scale:1};
 let tool="pan";
-let orthoWall=false;
+let orthoWall=false, wallSquare=true;
 let shellEditMode=false;
 let activeBrand=0;
 let pending=null;          // {type:'room'|'wall', p1} | {type:'relocate', id}
@@ -1435,6 +1434,8 @@ function moveObj(d,dx,dy){
   else if(d.kind==="wall"){o.x1+=wdx;o.y1+=wdy;o.x2+=wdx;o.y2+=wdy;}
   else if(d.kind==="wallpt"){d.group.forEach(it=>{const o2=it.wall;if(it.end===1){o2.x1+=wdx;o2.y1+=wdy;}else{o2.x2+=wdx;o2.y2+=wdy;}});}
 }
+let lastEmptyTap=null;
+try{wallSquare=FGTStore.getItem("lp_wall_square")!=="0";}catch(e){}
 function endGesture(){
   if(!g)return;
   if(g.calibration){if(!g.moved)handleTap(g.sx,g.sy);g=null;return;}
@@ -1444,6 +1445,7 @@ function endGesture(){
     scheduleSave();
   } else {
     handleTap(g.sx,g.sy);
+    if(tool==="pan"&&!sel&&!bgMode&&!pending){const now=Date.now();if(lastEmptyTap&&now-lastEmptyTap.t<380&&Math.hypot(g.sx-lastEmptyTap.x,g.sy-lastEmptyTap.y)<36){lastEmptyTap=null;fitAll();}else lastEmptyTap={t:now,x:g.sx,y:g.sy};}else lastEmptyTap=null;
   }
   g=null;
 }
@@ -1595,8 +1597,12 @@ function renderHintBar(){
 function renderWallBar(){
   ctxInner.innerHTML="";
   const active=pending&&pending.type==="wallchain";
+  const sq=document.createElement("button");sq.className="cbtn"+(orthoWall?" primary":"");sq.style.flex="0 0 auto";
+  sq.textContent=orthoWall?"Square ✓":"Square";sq.setAttribute("aria-pressed",orthoWall);sq.title="Square corners on/off";
+  sq.onclick=()=>{wallSquare=!orthoWall;orthoWall=wallSquare;try{FGTStore.setItem("lp_wall_square",wallSquare?"1":"0");}catch(e){}refreshCtx();};
+  ctxInner.appendChild(sq);
   if(orthoWall){
-    hintSpan(active?"Tap corners (snaps square), or type ft + a direction":"Tap first corner, or type ft + a direction");
+    hintSpan(active?"Tap corners, or ft + arrow":"Tap a corner, or ft + arrow");
     const inp=document.createElement("input");inp.id="wallFt";inp.className="inp";inp.placeholder="ft";inp.setAttribute("inputmode","decimal");
     inp.style.cssText="width:62px;flex:0 0 auto;text-align:center;";ctxInner.appendChild(inp);
     [["→",1,0],["↑",0,-1],["↓",0,1],["←",-1,0]].forEach(([lbl,dx,dy])=>{const b=document.createElement("button");b.className="cbtn";b.style.cssText="flex:0 0 auto;min-width:40px;font-size:18px;";b.textContent=lbl;b.onclick=()=>addOrthoSegment(dx,dy);ctxInner.appendChild(b);});
@@ -1716,15 +1722,14 @@ function openRack(r){
 function mkBtn(t,cls,cb){const b=document.createElement("button");b.className="cbtn"+(cls?" "+cls:"");b.textContent=t;b.onclick=cb;ctxInner.appendChild(b);}
 
 /* ---------- tools ---------- */
-document.querySelectorAll(".tool[data-tool]").forEach(b=>b.addEventListener("click",()=>setTool(b.dataset.tool)));
-function setTool(t){tool=t;pending=null;wireFrom=null;hideBanner();if(t!=="pan")sel=null;if(t!=="wall")orthoWall=false;
+document.querySelectorAll(".tool[data-tool]").forEach(b=>b.addEventListener("click",()=>{setTool(b.dataset.tool);if(b.dataset.tool==="fan")showBanner("Tap the floor to drop fans. Tap Done when finished.");}));
+function setTool(t){tool=t;pending=null;wireFrom=null;hideBanner();if(t!=="pan")sel=null;orthoWall=(t==="wall")&&wallSquare;
   document.querySelectorAll(".tool").forEach(x=>x.classList.remove("active"));
   let el=document.querySelector(`.tool[data-tool="${t}"]`);
   if(!el && ["fan","column","room","rack","fap","controller","keypad","panel480","panel208","wire"].includes(t)) el=document.getElementById("addBtn");
   if(el)el.classList.add("active");
   refreshCtx();render();}
 document.getElementById("addBtn").addEventListener("click",()=>openSheet("add"));
-document.getElementById("addFan").addEventListener("click",()=>{closeSheet("add");setTool("fan");showBanner("Tap the floor to drop fans. Tap Move (or Done) when finished.");});
 document.getElementById("addGps").addEventListener("click",()=>{closeSheet("add");startGPS();});
 /* ---------- GPS walk & drop ---------- */
 let gpsWatchId=null, gpsLast=null, gpsRef=null;
@@ -1803,16 +1808,13 @@ document.getElementById("tLayers").addEventListener("click",()=>openSheet("layer
 document.getElementById("mColOff").addEventListener("click",()=>{showColOffsets=!showColOffsets;document.getElementById("mColOff").textContent="Column offsets: "+(showColOffsets?"on":"off");render();});
 document.getElementById("layersDone").addEventListener("click",()=>closeSheet("layers"));
 document.getElementById("mRotate").addEventListener("click",()=>{closeSheet("menu");openRotate();});
-function enterShellEdit(){shellEditMode=true;sel=null;setTool("pan");document.getElementById("shellBar").classList.add("show");openSheet("shell");render();}
+function enterShellEdit(openTools){shellEditMode=true;sel=null;setTool(openTools===false?"wall":"pan");document.getElementById("shellBar").classList.add("show");if(openTools!==false)openSheet("shell");else showBanner("Tap each outside corner. Tap the first dot to close. Save & exit when done.");render();}
 function exitShellEdit(){shellEditMode=false;closeSheet("shell");document.getElementById("shellBar").classList.remove("show");sel=null;setTool("pan");saveAll();refreshCtx();render();}
 document.getElementById("shellTools").addEventListener("click",()=>openSheet("shell"));
 document.getElementById("shellSave").addEventListener("click",exitShellEdit);
-document.getElementById("jobsEditShell").addEventListener("click",()=>{closeSheet("jobs");enterShellEdit();});
 document.getElementById("mShell").addEventListener("click",()=>{closeSheet("menu");enterShellEdit();});
+document.getElementById("mPrint").addEventListener("click",()=>{closeSheet("menu");document.getElementById("printInput").click();});
 document.getElementById("shellDone").addEventListener("click",()=>closeSheet("shell"));
-document.getElementById("shellTrace").addEventListener("click",()=>{closeSheet("shell");orthoWall=true;setTool("wall");showBanner("Walk the perimeter: tap each corner (it snaps square), or type feet + a ▸ direction. Tap the start dot to close.");});
-document.getElementById("shellDraw").addEventListener("click",()=>{closeSheet("shell");orthoWall=false;setTool("wall");showBanner("Tap to drop wall corners. Tap the first dot to close the shape.");});
-document.getElementById("addWallTool").addEventListener("click",()=>{closeSheet("add");setTool("wall");});
 document.getElementById("rotSlider").addEventListener("input",e=>{const v=parseFloat(e.target.value);rotatePlan(v-rotLast);rotSession+=(v-rotLast);rotLast=v;});
 document.getElementById("rotL90").addEventListener("click",()=>{rotatePlan(-90);rotSession-=90;});
 document.getElementById("rotR90").addEventListener("click",()=>{rotatePlan(90);rotSession+=90;});
@@ -1867,7 +1869,6 @@ function drawOsmBuildings(group,refLat,refLng){
   }
   setTool("pan");render();updateScope();fitAll();
 }
-document.getElementById("addWire").addEventListener("click",()=>{closeSheet("add");setTool("wire");});
 document.getElementById("addFap").addEventListener("click",()=>{closeSheet("add");setTool("fap");});
 document.getElementById("addController").addEventListener("click",()=>{closeSheet("add");setTool("controller");});
 document.getElementById("addKeypad").addEventListener("click",()=>{closeSheet("add");setTool("keypad");});
@@ -1923,8 +1924,7 @@ function createBuilding(){
   S.walls.push({id:uid(),x1:ax,y1:by,x2:ax,y2:ay,shell:true});
   closeSheet("building");setTool("pan");fitAll();render();
 }
-document.getElementById("tFit").addEventListener("click",fitAll);
-document.getElementById("tPhoto").addEventListener("click",()=>document.getElementById("photoInput").click());
+document.getElementById("mFit").addEventListener("click",()=>{closeSheet("layers");fitAll();});
 
 /* ---------- fan sheet ---------- */
 function openFan(f){
@@ -1988,14 +1988,14 @@ function hideBanner(){document.getElementById("banner").style.display="none";}
 /* ---------- Help & tour wizard (live guide) ---------- */
 const WIZ=[
   {t:"Welcome to Fan Layout", b:"This quick tour opens each menu for you as we go — just tap Next and watch the screen. Everything you do saves automatically under the job you're in."},
-  {t:"Start a plan", open:"jobs", b:"These plans belong to the active workspace project. Tap New plan to start one. You begin by drawing the building; when you Save & exit, the outside walls lock so you don't drag them by accident."},
-  {t:"Drop fans", open:"add", b:"This is the Add menu. Tap Fan, pick the brand, then tap the floor to drop fans. Tap Move when you're done. The colored ring shows the fan's FA status."},
+  {t:"Start a plan", open:"jobs", b:"These plans belong to the active workspace project. Tap New plan, then pick how to start: from the job print, draw it yourself, or from size or address. When you Save & exit the outline, the outside walls lock so you don't drag them by accident."},
+  {t:"Drop fans", b:"Tap Fan on the bottom bar, pick the brand, then tap the floor to drop fans. Tap Done when finished. The colored ring shows the fan's FA status."},
   {t:"Controllers & keypads", open:"add", b:"Still in Add — under Power & control, drop a controller or keypad, then tap the fan it connects to. It draws the comm line for you."},
-  {t:"Run your wire", open:"add", b:"Under Wiring, tap FA wire or Comm wire, then tap one fan and the next. Wires turn in clean right angles and go around offices, racking, and conveyors on their own."},
+  {t:"Run your wire", b:"Tap Wire on the bottom bar, pick FA or Comm, then tap one fan and the next. Wires turn in clean right angles and go around offices, racking, and conveyors on their own."},
   {t:"Tune a wire", b:"Out on the plan, tap a wire to select it. Add bend, then drag the handle to follow an aisle. Remove bends to undo. To let wire cross a single-line conveyor, tap that box and turn its Barrier off."},
   {t:"Mark your areas", open:"add", b:"Under Structure, add an Area box, then Name it or set Fill / office. Offices, racking, and conveyors block wires so your runs stay realistic."},
   {t:"Relocate a fan", b:"On the plan, tap a fan, then Relocate, then tap the new spot. The fan moves there and leaves a dashed circle where it used to be."},
-  {t:"Finish & share", open:"menu", b:"This is the menu. Use Layers for what shows and Dark/Light, Rotate plan to line it up, then Share an image or link, make a PDF, or back up. Reopen this tour anytime here under Help."}
+  {t:"Finish & share", open:"menu", b:"This is the menu: Share a PDF, image or link; This plan for the job print, auto-place, outline and rotate; Files to save or open a plan. Layers on the bottom bar controls what shows (double-tap empty space to fit). Reopen this tour anytime here under Help."}
 ];
 let wizI=0, wizOpenSheet=null;
 function markWizSeen(){try{FGTStore.setItem("lp_wizard_seen","1");}catch(e){}}
@@ -2090,29 +2090,6 @@ function setPlanBackground(im){
   pushHistory();S.bg={dataUrl:oc.toDataURL("image/jpeg",.82),w:cw,h:ch,x:0,y:0,scale:1,rot:0,opacity:1};
   loadBg(()=>{fitAll();enterBgMode();scheduleSave();});
 }
-document.getElementById("photoInput").addEventListener("change",async e=>{
-  const file=e.target.files[0];e.target.value="";if(!file)return;
-  try{
-    if(file.type==="application/pdf"||/\.pdf$/i.test(file.name)){
-      const pdfjs=await import('./vendor/pdf.min.mjs');
-      pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',location.href).href;
-      const pdf=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
-      let pageNumber=1;
-      if(pdf.numPages>1){const answer=prompt('PDF has '+pdf.numPages+' pages. Which page should be imported?','1');if(answer===null){await closePdf(pdf);return;}pageNumber=Number(answer);if(!Number.isInteger(pageNumber)||pageNumber<1||pageNumber>pdf.numPages){await closePdf(pdf);uiAlert('Enter a page number from 1 to '+pdf.numPages+'.');return;}}
-      const page=await pdf.getPage(pageNumber),vp=page.getViewport({scale:1});
-      const scale=Math.min(2,1600/Math.max(vp.width,vp.height));
-      const viewport=page.getViewport({scale}),canvas=document.createElement('canvas');
-      canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
-      await page.render({canvasContext:canvas.getContext('2d'),canvas,viewport}).promise;
-      setPlanBackground(canvas);await closePdf(pdf);
-      uiAlert('Imported PDF page '+pageNumber+'. Tap two points on a known dimension to set scale.');
-    }else if(file.type.startsWith('image/')){
-      const url=URL.createObjectURL(file),im=new Image();
-      im.onload=()=>{URL.revokeObjectURL(url);setPlanBackground(im);};
-      im.onerror=()=>{URL.revokeObjectURL(url);uiAlert('Could not open the image.');};im.src=url;
-    }else uiAlert('Choose a PDF or image.');
-  }catch(err){uiAlert('Plan import failed: '+err.message);}
-});
 function loadBg(cb){if(!S.bg){bgImg=null;if(cb)cb();return;}
   bgImg=new Image();bgImg.onload=()=>{render();if(cb)cb();};bgImg.src=S.bg.dataUrl;}
 function enterBgMode(){if(!S.bg)return;pushHistory();bgMode=true;
@@ -2136,7 +2113,6 @@ document.getElementById('bgTwoPoint').addEventListener('click',()=>{if(!S.bg)ret
 document.getElementById('bgLock').addEventListener('click',()=>{if(!S.bg)return;pushHistory();S.bg.locked=!S.bg.locked;document.getElementById('bgLock').textContent=S.bg.locked?'Unlock drawing':'Lock drawing';render();});
 document.getElementById("bgOpacity").addEventListener("input",e=>{if(S.bg){S.bg.opacity=e.target.value/100;render();}});
 document.getElementById("bgScale").addEventListener("input",e=>{if(S.bg){S.bg.scale=e.target.value/100;render();}});
-document.getElementById("bgCalibrate").addEventListener("click",()=>{if(!S.bg)return;const feet=Number(document.getElementById("bgWidthFeet").value);if(!Number.isFinite(feet)||feet<=0){uiAlert("Enter a measured full image width in feet.");return;}pushHistory();S.bg.scale=feet/S.bg.w;document.getElementById("bgScale").value=Math.round(S.bg.scale*100);render();scheduleSave();uiAlert("Scaled image width to "+feet+" ft. Check another known distance before using the plan.");});
 document.getElementById("bgRotate").addEventListener("click",()=>{if(S.bg){S.bg.rot=((S.bg.rot||0)+90)%360;render();}});
 document.getElementById("bgDone").addEventListener("click",exitBgMode);
 
@@ -2236,7 +2212,12 @@ document.getElementById("newJob").addEventListener("click",()=>{
     if(!nm)return;
     saveAll();S=blankState();S.job=nm;bgImg=null;undoStack=[];redoStack=[];sel=null;refreshUndo();
     view={x:innerWidth/2,y:innerHeight/2,scale:1};document.getElementById("jobName").textContent=nm;
-    updatePhotoMenu();render();updateScope();refreshCtx();saveAll();closeSheet("jobs");enterShellEdit();});
+    updatePhotoMenu();render();updateScope();refreshCtx();saveAll();closeSheet("jobs");openSheet("start");});
+});
+document.getElementById("stPrint").addEventListener("click",()=>{closeSheet("start");document.getElementById("printInput").click();});
+document.getElementById("stDraw").addEventListener("click",()=>{closeSheet("start");enterShellEdit(false);});
+document.getElementById("stSize").addEventListener("click",()=>{closeSheet("start");enterShellEdit();});
+document.getElementById("stLater").addEventListener("click",()=>{closeSheet("start");
 });
 
 /* ---------- menu ---------- */
@@ -2453,7 +2434,6 @@ function removeStrays(){
 }
 document.getElementById("mBrands").addEventListener("click",()=>{closeSheet("menu");renderBrands();openSheet("brand");});
 document.getElementById("mPhoto").addEventListener("click",()=>{closeSheet("menu");enterBgMode();});
-document.getElementById("mImportPlanImage").addEventListener("click",()=>{closeSheet("menu");document.getElementById("photoInput").click();});
 
 /* ---------- 3D view (layout/3d.html in a full-screen frame) ---------- */
 let v3dFrame=null;
@@ -2478,12 +2458,10 @@ addEventListener("message",e=>{
   }else if(t==="fg3d-close")close3D();
 });
 document.getElementById("view3dBtn").addEventListener("click",open3D);
-document.getElementById("m3d").addEventListener("click",()=>{closeSheet("menu");open3D();});
 
 /* ---------- Build plan from a job print ---------- */
 async function closePdf(pdf){try{if(pdf.destroy)await pdf.destroy();else if(pdf.loadingTask&&pdf.loadingTask.destroy)await pdf.loadingTask.destroy();else if(pdf.cleanup)await pdf.cleanup();}catch(e){}}
 let PR=null;   // {det, canvas, ftPerPx (from sheet scale or null), scaleLabel, color, dia, walls, mode}
-document.getElementById("mPrintBuild").addEventListener("click",()=>{closeSheet("menu");document.getElementById("printInput").click();});
 document.getElementById("printInput").addEventListener("change",async e=>{
   const file=e.target.files[0];e.target.value="";if(!file)return;
   showBanner("Reading the print…");
@@ -2546,10 +2524,11 @@ function openPrintSheet(){
   buildSeg("prWalls",["Add walls","Skip"],PR.walls,v=>{PR.walls=v;prUpdate();});
   buildSeg("prMode",["Add to plan","Replace walls & fans"],PR.mode,v=>{PR.mode=v;});
   prUpdate();openSheet("print");
-  if(!d.colors.length)uiAlert("No colored fan symbols found. If the fans are drawn in black, place them by hand — walls and the print background can still be added.");
+  if(!d.colors.length)uiAlert("No colored fan symbols found. If the fans are drawn in black, place them by hand. Walls can still be added, or use Just show it behind the plan.");
 }
 document.getElementById("prRefFt").addEventListener("input",e=>{e.target.dataset.touched="1";});
 document.getElementById("prCancel").addEventListener("click",()=>{closeSheet("print");PR=null;});
+document.getElementById("prBgOnly").addEventListener("click",()=>{if(!PR)return;const c=PR.canvas;closeSheet("print");PR=null;setPlanBackground(c);uiAlert("Print added behind the plan. Enter a known distance in feet, then tap its two ends to set the scale.");});
 document.getElementById("prGo").addEventListener("click",()=>{
   if(!PR)return;
   const d=PR.det,ref=prRef(),feet=parseFloat(document.getElementById("prRefFt").value);
@@ -2628,8 +2607,6 @@ document.getElementById("apGo").addEventListener("click",()=>{
   closeSheet("auto");render();updateScope();refreshCtx();
   showBanner(g.pts.length+" fans placed · tap 3D to check heights");setTimeout(hideBanner,2600);
 });
-document.getElementById("mBackup").addEventListener("click",()=>{closeSheet("menu");backupAll();});
-document.getElementById("mRestore").addEventListener("click",()=>{closeSheet("menu");document.getElementById("restoreInput").click();});
 
 /* ---------- brands ---------- */
 function refreshFanSwatch(){const el=document.getElementById("fanSwatch");if(el)el.style.background=brandColor(activeBrand);}
@@ -2901,6 +2878,7 @@ function shareJobFile(){
 function importJobFile(file){
   const fr=new FileReader();
   fr.onload=()=>{try{const d=JSON.parse(fr.result);
+    if(d&&d.jobs&&!d.type&&!d.app){const ev=new Event("change");ev.fgFile=file;document.getElementById("restoreInput").dispatchEvent(ev);return;}
     if(!(d&&d.type==="layoutpro-job"&&d.job))throw 0;
     const job=d.job, photos=d.photos||{};
     writePhotos(photos).then(()=>{
@@ -2910,11 +2888,11 @@ function importJobFile(file){
       loadSnap(job);fitAll();render();updateScope();refreshCtx();
       uiAlert("Imported \""+nm+"\" with its photos.");
     }).catch(err=>uiAlert("Import failed: "+err.message));
-  }catch(err){uiAlert("That isn't a LayoutPro job file.");}};
+  }catch(err){uiAlert("That isn't a Layout plan file or Layout backup.");}};
   fr.readAsText(file);
 }
-document.getElementById("mJobSend").addEventListener("click",()=>{closeSheet("menu");shareJobFile();});
-document.getElementById("mJobImport").addEventListener("click",()=>{closeSheet("menu");document.getElementById("jobImportInput").click();});
+document.getElementById("mSaveFile").addEventListener("click",()=>{closeSheet("menu");shareJobFile();});
+document.getElementById("mOpenFile").addEventListener("click",()=>{closeSheet("menu");document.getElementById("jobImportInput").click();});
 document.getElementById("jobImportInput").addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f)importJobFile(f);e.target.value="";});
 function backupAll(){
   saveAll();const store=readStore();
@@ -2926,7 +2904,7 @@ function backupAll(){
   }).catch(err=>uiAlert("Backup failed: "+err.message));
 }
 document.getElementById("restoreInput").addEventListener("change",e=>{
-  const file=e.target.files[0];if(!file)return;const fr=new FileReader();
+  const file=e.fgFile||e.target.files[0];if(!file)return;const fr=new FileReader();
   fr.onload=async()=>{try{
     const incoming=JSON.parse(fr.result),result=mergeImportedPlans(readStore(),incoming),photos=incoming.photos||{};
     if(typeof photos!=="object"||Array.isArray(photos))throw Error("Invalid photo inventory");
