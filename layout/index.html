@@ -247,6 +247,13 @@ body[data-tool=layout] #layoutSaveStatus.fail{display:block!important;color:#ff9
 #prEdit .pe-two input{display:block;width:100%;margin-top:5px;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:18px;padding:0 12px}
 #prEdit .pe-note{font-size:13px;color:var(--muted);margin:8px 0 12px;line-height:1.35;min-height:18px}
 #prEdit .pe-note b{color:var(--text)}
+#prEdit .pe-find{display:flex;gap:8px;margin-bottom:6px}#prEdit .pe-find .pe-tb{flex:1;font-size:13px}
+#prEdit .pe-find .pe-tb.on{background:var(--amber);border-color:var(--amber);color:#231200}
+#prEdit .pe-status{margin:0 0 8px;min-height:0;font-size:13px;font-weight:700;color:var(--amber)}
+#prEdit .pe-status:empty{display:none}
+#prEdit .pe-air{display:none;align-items:center;gap:8px;margin-bottom:8px}#prEdit .pe-air.show{display:flex}
+#prEdit .pe-air span{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}#prEdit .pe-air .seg{flex:1}
+#prEdit .pe-air .seg button{min-width:0;padding:0 6px}
 body[data-tool=layout] .bar .job{overflow:hidden;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--panel2)}
 body[data-tool=layout] .bar .job .name{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body[data-tool=layout] .bar .job .name::after{content:" ⌄";color:var(--muted)}
@@ -336,6 +343,8 @@ body.shared .bar .job .name::after{content:""}
 <div class="sheet" id="fanSheet">
   <div class="grab"></div>
   <h3 id="fanTitle">Fan</h3>
+  <div class="field"><label>Type</label><div class="seg" id="kindSeg"></div></div>
+  <div class="field" id="airWrap"><label>Airflow (which way the louvers point)</label><div class="seg" id="airSeg"></div></div>
   <div class="field"><label>Brand</label><div class="swatrow" id="brandSwats"></div></div>
   <div class="field"><label>Status</label><div class="seg" id="statusSeg"></div></div>
   <div class="field"><label>Fire-alarm wire (FA)</label><div class="seg" id="faSeg"></div></div>
@@ -390,7 +399,7 @@ body.shared .bar .job .name::after{content:""}
     <span><span class="ring" style="border-color:var(--warn)"></span>Maybe FA</span>
     <span>Dashed = relocate</span>
   </div>
-  <p class="hint" style="margin-top:14px;text-align:center;opacity:.7;">Build 2026.12.07c · Check the print</p>
+  <p class="hint" style="margin-top:14px;text-align:center;opacity:.7;">Build 2026.12.07d · Find by symbol + Taz</p>
 </div>
 
 <!-- Help & tour wizard (live guide, pinned top) -->
@@ -529,6 +538,12 @@ body.shared .bar .job .name::after{content:""}
   <div class="pe-top"><button type="button" class="pe-tb" id="peCancel">Cancel</button><b>Check the print</b><button type="button" class="pe-tb" id="peZoom">Zoom +</button></div>
   <p class="pe-hint">Drag the <span style="color:var(--amber)">orange corners</span> onto the outside walls. Tap a dot to take it out; tap an empty spot inside to add a fan.</p>
   <div class="pe-colors" id="peColors"></div>
+  <div class="pe-find">
+    <button type="button" class="pe-tb" id="peFindHvls">Find HVLS by symbol</button>
+    <button type="button" class="pe-tb" id="peFindTaz">Find Taz by symbol</button>
+  </div>
+  <p class="pe-status" id="peStatus"></p>
+  <div class="pe-air" id="peAirWrap"><span>Taz airflow</span><div class="seg" id="peAir"></div></div>
   <div class="pe-stage" id="peStage"><div class="pe-zoom" id="peZoomBox"><img id="peImg" alt="Job print"><svg id="peSvg" xmlns="http://www.w3.org/2000/svg"></svg></div></div>
   <div class="pe-form">
     <div class="pe-count" id="peCount"></div>
@@ -625,6 +640,10 @@ const FAN_R=17, SLOP=8, FAN_KEEP=2.5, LS_KEY="fanlayout.v1";
 const STATUSES=["Existing","Relocate","New","Remove"];
 const FAS=["Has","Needs","Maybe"];
 const FA_COLOR={Has:"#22C55E",Needs:"#EF4444",Maybe:"#F5B82E"};
+const AIRFLOW=[["→",0],["↘",45],["↓",90],["↙",135],["←",180],["↖",225],["↑",270],["↗",315]];
+const airName=a=>{if(a==null)return "";const m=AIRFLOW.find(o=>o[1]===((Math.round(a/45)*45)%360+360)%360);return m?m[0]:"";};
+function tazBrand(){let i=S.brands.findIndex(b=>/taz/i.test(b.name));if(i<0){S.brands.push({name:"Taz",color:"#8B5CF6"});i=S.brands.length-1;}return i;}
+function nextTazNum(){let n=0;S.fans.forEach(f=>{const m=/^T(\d+)$/.exec(f.label||"");if(m)n=Math.max(n,+m[1]);});return n+1;}
 const DEFAULT_BRANDS=[
   {name:"ZChill",color:"#2F6BFF"},{name:"Ztech",color:"#F97316"},
   {name:"RH",color:"#DC2626"},{name:"BAF",color:"#EAB308"},{name:"GFY",color:"#E05A2B"}
@@ -1357,7 +1376,9 @@ function drawScene(c, tx, fanR, dpr, live){
   }
   // fans
   c.textAlign="center";c.textBaseline="middle";
+  const FAN_R0=fanR;
   for(const f of visibleItems("fans")){
+    const fanR=f.kind==="taz"?FAN_R0*0.72:FAN_R0;   // Taz units are small: draw them smaller so a wall of them stays readable
     const[x,y]=P.apply(null,fanPos(f));
     if(f.acc>2){const ar=f.acc*u; if(ar>fanR+3*dpr){c.strokeStyle="rgba(255,196,120,.5)";c.fillStyle="rgba(255,196,120,.07)";c.lineWidth=1.2*dpr;c.setLineDash([4*dpr,4*dpr]);
       c.beginPath();c.arc(x,y,ar,0,7);c.fill();c.stroke();c.setLineDash([]);}}
@@ -1375,7 +1396,8 @@ function drawScene(c, tx, fanR, dpr, live){
     const grad=c.createRadialGradient(x-fanR*0.35,y-fanR*0.4,fanR*0.15,x,y,fanR);
     grad.addColorStop(0,lighten(base,0.32)); grad.addColorStop(1,base);
     if(f.status==="Relocate")c.setLineDash([]);
-    c.beginPath();c.arc(x,y,fanR,0,7);c.fillStyle=grad;c.fill();
+    c.beginPath();if(f.kind==="taz"){const h=fanR*0.92,rr=fanR*0.3;c.moveTo(x-h+rr,y-h);c.arcTo(x+h,y-h,x+h,y+h,rr);c.arcTo(x+h,y+h,x-h,y+h,rr);c.arcTo(x-h,y+h,x-h,y-h,rr);c.arcTo(x-h,y-h,x+h,y-h,rr);c.closePath();}else c.arc(x,y,fanR,0,7);
+    c.fillStyle=grad;c.fill();
     c.lineWidth=1.5*dpr;c.strokeStyle="rgba(0,0,0,.35)";c.stroke();c.setLineDash([]);
     // tag number
     c.fillStyle="#fff";c.font=`800 ${12*dpr}px -apple-system,sans-serif`;
@@ -1383,6 +1405,12 @@ function drawScene(c, tx, fanR, dpr, live){
     c.fillText(String(f.label||""),x,y+0.5*dpr);
     c.shadowColor="transparent";c.shadowBlur=0;
     c.restore();
+    // airflow arrow (Taz louvers): from the fan edge outward
+    if(f.air!=null){const a=f.air*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),r0=fanR+5*dpr,r1=fanR*2.4+8*dpr,hw=6*dpr;
+      const x0=x+ca*r0,y0=y+sa*r0,x1=x+ca*r1,y1=y+sa*r1;
+      c.save();c.lineCap="round";c.strokeStyle="rgba(0,0,0,.55)";c.lineWidth=6*dpr;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke();
+      c.strokeStyle="#A78BFA";c.lineWidth=3.2*dpr;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke();
+      c.fillStyle="#A78BFA";c.beginPath();c.moveTo(x1+ca*hw*1.6,y1+sa*hw*1.6);c.lineTo(x1-sa*hw,y1+ca*hw);c.lineTo(x1+sa*hw,y1-ca*hw);c.closePath();c.fill();c.restore();}
     // status badges
     if(f.status==="New")miniBadge(c,x+fanR*0.9,y-fanR*0.9,"+","#22C55E",dpr);
     if(f.status==="Relocate")miniBadge(c,x+fanR*0.9,y-fanR*0.9,"↗","#FF7A1A",dpr);
@@ -1878,7 +1906,7 @@ function rotatePlan(deg){
   // lock each wire's current shape into fixed points BEFORE endpoints move, so wires rotate rigidly
   S.links.forEach(ln=>{if(!ln.pts||!ln.pts.length){const a2=nodeCenter(ln.a),b2=nodeCenter(ln.b);if(a2&&b2)ln.pts=autoElbows(a2,b2,ln.type);}});
   S.walls.forEach(w=>{const p=R(w.x1,w.y1),q=R(w.x2,w.y2);w.x1=p[0];w.y1=p[1];w.x2=q[0];w.y2=q[1];});
-  S.fans.forEach(f=>{const p=R(f.x,f.y);f.x=p[0];f.y=p[1];if(f.reloX!=null){const q=R(f.reloX,f.reloY);f.reloX=q[0];f.reloY=q[1];}});
+  S.fans.forEach(f=>{const p=R(f.x,f.y);f.x=p[0];f.y=p[1];if(f.reloX!=null){const q=R(f.reloX,f.reloY);f.reloX=q[0];f.reloY=q[1];}if(f.air!=null)f.air=((f.air+deg)%360+360)%360;});
   S.columns.forEach(p=>{const q=R(p.x,p.y);p.x=q[0];p.y=q[1];});
   S.taps.forEach(p=>{const q=R(p.x,p.y);p.x=q[0];p.y=q[1];});
   if(S.bg){const b=S.bg,sc=b.scale||1,q=R((b.x||0)+b.w*sc/2,(b.y||0)+b.h*sc/2);b.x=q[0]-b.w*sc/2;b.y=q[1]-b.h*sc/2;b.rot=(b.rot||0)+deg;}
@@ -2047,7 +2075,10 @@ document.getElementById("mFit").addEventListener("click",()=>{closeSheet("layers
 /* ---------- fan sheet ---------- */
 function openFan(f){
   editId=f.id;sel={kind:"fan",id:f.id};refreshCtx();render();
-  document.getElementById("fanTitle").textContent="Fan "+(f.label?("#"+f.label):"");
+  document.getElementById("fanTitle").textContent=(f.kind==="taz"?"Taz fan ":"Fan ")+(f.label?("#"+f.label):"");
+  buildSeg("kindSeg",["HVLS fan","Taz fan"],f.kind==="taz"?"Taz fan":"HVLS fan",v=>{pushHistory();if(v==="Taz fan"){f.kind="taz";if(f.air==null)f.air=270;}else{delete f.kind;f.air=null;}openFan(f);render();scheduleSave();});
+  document.getElementById("airWrap").style.display=f.kind==="taz"?"":"none";
+  buildSeg("airSeg",["None"].concat(AIRFLOW.map(o=>o[0])),f.air==null?"None":airName(f.air),v=>{pushHistory();const m=AIRFLOW.find(o=>o[0]===v);f.air=m?m[1]:null;render();scheduleSave();});
   const bs=document.getElementById("brandSwats");bs.innerHTML="";
   S.brands.forEach((b,i)=>{const d=document.createElement("div");d.className="swat"+(i===f.brand?" on":"");
     d.style.background=b.color;const sp=document.createElement("span");sp.textContent=b.name;d.appendChild(sp);
@@ -2807,21 +2838,34 @@ function guessBox(det,fans){
   if(y0==null)y0=Math.max(0,Math.min(...c("y"))-pad);if(y1==null)y1=Math.min(H,Math.max(...c("y"))+pad);
   return {x0,y0,x1,y1};
 }
+// black-and-white sheets: walls and grid lines look alike, so start with a roomy frame around the fans, inside the sheet border
+function frameAround(det,fans){
+  if(!fans.length)return guessBox(det,fans);
+  const W=det.w,H=det.h,m=Math.max(W,H)*0.12,xs=fans.map(f=>f.x),ys=fans.map(f=>f.y);
+  let lim={x0:0,y0:0,x1:W,y1:H};
+  const hz=det.walls.filter(w=>Math.abs(w.y1-w.y2)<1&&Math.abs(w.x2-w.x1)>W*0.6),vt=det.walls.filter(w=>Math.abs(w.x1-w.x2)<1&&Math.abs(w.y2-w.y1)>H*0.6);
+  hz.forEach(w=>{if(w.y1<Math.min(...ys))lim.y0=Math.max(lim.y0,w.y1);if(w.y1>Math.max(...ys))lim.y1=Math.min(lim.y1,w.y1);});
+  vt.forEach(w=>{if(w.x1<Math.min(...xs))lim.x0=Math.max(lim.x0,w.x1);if(w.x1>Math.max(...xs))lim.x1=Math.min(lim.x1,w.x1);});
+  return {x0:Math.max(lim.x0,Math.min(...xs)-m),y0:Math.max(lim.y0,Math.min(...ys)-m),x1:Math.min(lim.x1,Math.max(...xs)+m),y1:Math.min(lim.y1,Math.max(...ys)+m)};
+}
 function openPrintEditor(){
   const d=PR.det;
   // every detected symbol, all colors, duplicates (same spot, two colors) folded together
   const all=[];d.colors.forEach((c,ci)=>c.fans.forEach(f=>{if(all.some(o=>Math.hypot(o.x-f.x,o.y-f.y)<Math.max(o.d,f.d)*0.5))return;all.push({x:f.x,y:f.y,d:f.d,ci,off:false});}));
-  PE.fans=all;PE.colorsOn=d.colors.map(()=>true);PE.box=guessBox(d,all);PE.zoom=1;
+  PE.fans=all;PE.colorsOn=d.colors.map(c=>c.fans.length>1);PE.boxMoved=false;PE.groups=[];PE.pick=null;PE.air=null;PE.lastKind=null;PE.box=guessBox(d,all.filter(peShown));PE.zoom=1;
+  document.getElementById("peStatus").textContent=d.colors.some(c=>c.fans.length>1)?"":"Black-and-white print? Tap Find HVLS or Find Taz, then tap one of those symbols on the print.";
+  ["peFindHvls","peFindTaz"].forEach(id=>document.getElementById(id).classList.remove("on"));
+  peAirSeg();
   PE.dia=24;PE.walls="Add";PE.mode=(S.fans.length||S.walls.length)?"Add to this layout":"Add to this layout";
   const img=document.getElementById("peImg");img.src=PR.canvas.toDataURL("image/jpeg",0.85);
   const svg=document.getElementById("peSvg");svg.setAttribute("viewBox","0 0 "+d.w+" "+d.h);svg.setAttribute("preserveAspectRatio","none");
   document.getElementById("peZoomBox").style.width="100%";document.getElementById("peZoom").textContent="Zoom +";
   // colors
   const cbox=document.getElementById("peColors");cbox.innerHTML="";
-  d.colors.forEach((c,i)=>{const b=document.createElement("button");b.type="button";b.className="on";
+  d.colors.forEach((c,i)=>{const b=document.createElement("button");b.type="button";b.className=PE.colorsOn[i]?"on":"";
     b.innerHTML='<i style="background:'+c.hex+'"></i>'+hueName(c.hue)+' · '+all.filter(f=>f.ci===i).length;
     b.onclick=()=>{PE.colorsOn[i]=!PE.colorsOn[i];b.classList.toggle("on",PE.colorsOn[i]);peDraw();};cbox.appendChild(b);});
-  if(!d.colors.length){const p=document.createElement("span");p.className="pe-note";p.textContent="No colored fan symbols found. Tap the print to add each fan, or use Just show the print.";cbox.appendChild(p);}
+  peGroupChips();
   // feet
   const W=document.getElementById("peW"),L=document.getElementById("peL");W.value="";L.value="";
   if(PR.ftPerPx){W.value=Math.round((PE.box.x1-PE.box.x0)*PR.ftPerPx);L.value=Math.round((PE.box.y1-PE.box.y0)*PR.ftPerPx);}
@@ -2838,7 +2882,40 @@ function openPrintEditor(){
 }
 function peInnerWalls(){const b=PE.box,t=Math.max(PR.det.w,PR.det.h)*0.012,inB=(x,y)=>x>b.x0+t&&x<b.x1-t&&y>b.y0+t&&y<b.y1-t;
   return PR.det.walls.filter(w=>!w.shell&&inB(w.x1,w.y1)&&inB(w.x2,w.y2));}
-function peLive(){const b=PE.box,m=4;return PE.fans.filter(f=>!f.off&&(f.ci<0||PE.colorsOn[f.ci])&&f.x>b.x0-m&&f.x<b.x1+m&&f.y>b.y0-m&&f.y<b.y1+m);}
+function peShown(f){return f.gi!=null?PE.groups[f.gi].on:f.ci>=0?PE.colorsOn[f.ci]:true;}
+function peLive(){const b=PE.box,m=4;return PE.fans.filter(f=>!f.off&&peShown(f)&&f.x>b.x0-m&&f.x<b.x1+m&&f.y>b.y0-m&&f.y<b.y1+m);}
+function peGroupChips(){
+  const cbox=document.getElementById("peColors");cbox.querySelectorAll(".grp").forEach(e=>e.remove());
+  PE.groups.forEach((g,i)=>{const b=document.createElement("button");b.type="button";b.className="grp"+(g.on?" on":"");
+    b.innerHTML=(g.kind==="taz"?"▭ Taz":"✳ HVLS")+" · "+PE.fans.filter(f=>f.gi===i).length;
+    b.onclick=()=>{g.on=!g.on;b.classList.toggle("on",g.on);peDraw();};cbox.appendChild(b);});
+  document.getElementById("peAirWrap").classList.toggle("show",PE.groups.some(g=>g.kind==="taz")||PE.fans.some(f=>f.kind==="taz"));
+}
+function peAirSeg(){buildSeg("peAir",["–"].concat(AIRFLOW.map(o=>o[0])),PE.air==null?"–":airName(PE.air),v=>{const m=AIRFLOW.find(o=>o[0]===v);PE.air=m?m[1]:null;});}
+function peStartFind(kind){
+  PE.pick=PE.pick===kind?null:kind;
+  document.getElementById("peFindHvls").classList.toggle("on",PE.pick==="hvls");document.getElementById("peFindTaz").classList.toggle("on",PE.pick==="taz");
+  document.getElementById("peStatus").textContent=PE.pick?"Now tap one "+(kind==="taz"?"Taz fan":"HVLS fan")+" symbol on the print (Zoom + helps).":"";
+}
+document.getElementById("peFindHvls").addEventListener("click",()=>peStartFind("hvls"));
+document.getElementById("peFindTaz").addEventListener("click",()=>peStartFind("taz"));
+function peFindAt(x,y){
+  const kind=PE.pick,st=document.getElementById("peStatus");PE.pick=null;
+  ["peFindHvls","peFindTaz"].forEach(id=>document.getElementById(id).classList.remove("on"));
+  st.textContent="Looking for matching symbols…";
+  setTimeout(()=>{
+    let r;try{r=FGPrint.matchSymbol(PR.canvas,x,y);}catch(e){st.textContent="Search failed: "+e.message;return;}
+    // keep the strong matches: stop at the first big drop in match quality (look-alikes score lower)
+    const hits=[];for(const h of r.hits){if(h.s<0.8)break;if(hits.length&&hits[hits.length-1].s-h.s>0.05)break;hits.push(h);}
+    if(!hits.length){st.textContent="Couldn't pick out a symbol there. Zoom in and tap right on it.";return;}
+    const gi=PE.groups.length;PE.groups.push({kind,on:true});PE.lastKind=kind;let n=0;
+    hits.forEach(h=>{if(PE.fans.some(f=>!f.off&&Math.hypot(f.x-h.x,f.y-h.y)<Math.max(f.d,h.d)*0.5))return;PE.fans.push({x:h.x,y:h.y,d:h.d,ci:-9,gi,kind,off:false});n++;});
+    if(kind==="taz"&&PE.air==null){PE.air=270;peAirSeg();}
+    if(!PE.boxMoved){const fs=PE.fans.filter(f=>!f.off&&peShown(f));PE.box=fs.some(f=>f.ci>=0)?guessBox(PR.det,fs):frameAround(PR.det,fs);}
+    st.textContent="Found "+n+" "+(kind==="taz"?"Taz":"HVLS")+" symbol"+(n===1?"":"s")+". Tap any dot that isn't one to take it out.";
+    peGroupChips();peDraw();
+  },30);
+}
 function peUnit(){const svg=document.getElementById("peSvg"),r=svg.getBoundingClientRect();return r.width?PR.det.w/r.width:1;}
 function peDraw(){
   const svg=document.getElementById("peSvg"),u=peUnit(),b=PE.box,d=PR.det,NS="http://www.w3.org/2000/svg";
@@ -2849,16 +2926,17 @@ function peDraw(){
   if(PE.walls==="Add")peInnerWalls().forEach(w=>el("line",{x1:w.x1,y1:w.y1,x2:w.x2,y2:w.y2,stroke:"#FF7A1A","stroke-width":2*u,"stroke-dasharray":(6*u)+" "+(4*u)}));
   el("rect",{x:b.x0,y:b.y0,width:b.x1-b.x0,height:b.y1-b.y0,fill:"none",stroke:"#FF7A1A","stroke-width":3*u});
   const live=new Set(peLive());
-  PE.fans.forEach(f=>{if(f.ci>=0&&!PE.colorsOn[f.ci])return;const on=live.has(f),r=Math.max(f.d/2+3*u,10*u);
-    const col=f.ci<0?"#FF7A1A":d.colors[f.ci].hex;
-    el("circle",{cx:f.x,cy:f.y,r,fill:on?"rgba(255,255,255,.15)":"rgba(0,0,0,.35)",stroke:on?col:"#888","stroke-width":(on?4:2)*u});
+  PE.fans.forEach(f=>{if(!peShown(f))return;const on=live.has(f),r=Math.max(f.d/2+3*u,10*u);
+    const col=f.gi!=null?(f.kind==="taz"?"#8B5CF6":"#0EA5E9"):f.ci<0?(f.kind==="taz"?"#8B5CF6":"#FF7A1A"):d.colors[f.ci].hex;
+    if(f.kind==="taz")el("rect",{x:f.x-r,y:f.y-r,width:2*r,height:2*r,rx:r*0.25,fill:on?"rgba(255,255,255,.15)":"rgba(0,0,0,.35)",stroke:on?col:"#888","stroke-width":(on?4:2)*u});
+    else el("circle",{cx:f.x,cy:f.y,r,fill:on?"rgba(255,255,255,.15)":"rgba(0,0,0,.35)",stroke:on?col:"#888","stroke-width":(on?4:2)*u});
     if(!on){el("line",{x1:f.x-r*.6,y1:f.y-r*.6,x2:f.x+r*.6,y2:f.y+r*.6,stroke:"#888","stroke-width":2.5*u});el("line",{x1:f.x+r*.6,y1:f.y-r*.6,x2:f.x-r*.6,y2:f.y+r*.6,stroke:"#888","stroke-width":2.5*u});}});
   [["x0","y0"],["x1","y0"],["x1","y1"],["x0","y1"]].forEach(([kx,ky])=>{const h=el("circle",{cx:b[kx],cy:b[ky],r:13*u,fill:"#FF7A1A",stroke:"#231200","stroke-width":2*u,class:"h"});h.dataset.kx=kx;h.dataset.ky=ky;});
   peNote();
 }
 function peNote(){
   const live=peLive(),b=PE.box,Wf=parseFloat(document.getElementById("peW").value),Lf=parseFloat(document.getElementById("peL").value);
-  const byColor={};live.forEach(f=>{const n=f.ci<0?"added":hueName(PR.det.colors[f.ci].hue);byColor[n]=(byColor[n]||0)+1;});
+  const byColor={};live.forEach(f=>{const n=f.kind==="taz"?"Taz":f.gi!=null?"HVLS":f.ci<0?"added":hueName(PR.det.colors[f.ci].hue);byColor[n]=(byColor[n]||0)+1;});
   document.getElementById("peCount").textContent=live.length+" fan"+(live.length===1?"":"s")+" inside the building"+(live.length?" ("+Object.entries(byColor).map(([k,v])=>v+" "+k).join(", ")+")":"");
   const note=document.getElementById("peNote");
   if(!(Wf>0)){note.innerHTML=PR.ftPerPx?"Filled in from the sheet scale "+escapeHtml(PR.scaleLabel)+". Check it against the print.":"Type the building width from the print. Add the length too: some prints are stretched, and two numbers fix that.";return;}
@@ -2882,12 +2960,13 @@ function peNote(){
     if(b.y1-b.y0<min){if(drag.ky==="y0")b.y0=b.y1-min;else b.y1=b.y0+min;}
     peDraw();});
   const up=e=>{
-    if(drag){drag=null;try{svg.releasePointerCapture(e.pointerId);}catch(_){}peDraw();return;}
+    if(drag){drag=null;PE.boxMoved=true;try{svg.releasePointerCapture(e.pointerId);}catch(_){}peDraw();return;}
     if(!down)return;const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y)>8;down=null;if(moved||e.type!=="pointerup")return;
     const[x,y]=pt(e),u=peUnit();
-    const hit=PE.fans.filter(f=>f.ci<0||PE.colorsOn[f.ci]).map(f=>({f,dd:Math.hypot(f.x-x,f.y-y)})).filter(o=>o.dd<=Math.max(o.f.d/2+6*u,16*u)).sort((a,b)=>a.dd-b.dd)[0];
-    if(hit){if(hit.f.ci<0)PE.fans.splice(PE.fans.indexOf(hit.f),1);else hit.f.off=!hit.f.off;}
-    else{const b=PE.box;if(x>b.x0&&x<b.x1&&y>b.y0&&y<b.y1){const md=PE.fans.length?PE.fans.map(f=>f.d).sort((a,b)=>a-b)[PE.fans.length>>1]:24*u;PE.fans.push({x,y,d:md,ci:-1,off:false});}}
+    if(PE.pick){peFindAt(x,y);return;}
+    const hit=PE.fans.filter(peShown).map(f=>({f,dd:Math.hypot(f.x-x,f.y-y)})).filter(o=>o.dd<=Math.max(o.f.d/2+6*u,16*u)).sort((a,b)=>a.dd-b.dd)[0];
+    if(hit){if(hit.f.ci===-1)PE.fans.splice(PE.fans.indexOf(hit.f),1);else hit.f.off=!hit.f.off;}
+    else{const b=PE.box;if(x>b.x0&&x<b.x1&&y>b.y0&&y<b.y1){const md=PE.fans.length?PE.fans.map(f=>f.d).sort((a,b)=>a-b)[PE.fans.length>>1]:24*u;PE.fans.push({x,y,d:md,ci:-1,kind:PE.lastKind||"hvls",off:false});}}
     peDraw();
   };
   svg.addEventListener("pointerup",up);svg.addEventListener("pointercancel",up);
@@ -2921,11 +3000,13 @@ document.getElementById("peGo").addEventListener("click",()=>{
   // fans in reading order: rows top to bottom, left to right
   const md=fans.length?fans.map(f=>f.d).sort((a,b)=>a-b)[fans.length>>1]:1;
   fans.sort((a,c)=>Math.abs(a.y-c.y)>md*0.8?a.y-c.y:a.x-c.x);
-  fans.forEach(f=>S.fans.push({id:uid(),x:X(f.x),y:Y(f.y),brand:activeBrand,status:"New",fa:"Needs",dia:PE.dia+" ft",label:String(S.nextNum++),reloX:null,reloY:null,volt:"",control:"",chain:"",chainPos:"",
-    notes:"From job print"+(f.ci>=0?" · "+hueName(d.colors[f.ci].hue)+" symbol":"")}));
+  let tn=nextTazNum();const tb=fans.some(f=>f.kind==="taz")?tazBrand():0;
+  fans.forEach(f=>{const taz=f.kind==="taz";S.fans.push(Object.assign({id:uid(),x:X(f.x),y:Y(f.y),brand:taz?tb:activeBrand,status:"New",fa:"Needs",dia:taz?"":PE.dia+" ft",label:taz?"T"+(tn++):String(S.nextNum++),reloX:null,reloY:null,volt:"",control:"",chain:"",chainPos:"",
+    notes:"From job print"+(f.ci>=0?" · "+hueName(d.colors[f.ci].hue)+" symbol":"")},taz?{kind:"taz",air:PE.air}:{}));});
   peClose();PR=null;
   loadBg(()=>{fitAll();render();});updatePhotoMenu();updateScope();refreshCtx();refreshFanSwatch();scheduleSave();
-  showBanner(fans.length+" fans · building "+Math.round(Wb)+" × "+Math.round(Lb)+" ft"+(nIn?" · "+nIn+" inside walls":"")+". Undo puts it all back.");setTimeout(hideBanner,5000);
+  const nT=fans.filter(f=>f.kind==="taz").length;
+  showBanner((fans.length-nT)+" HVLS"+(nT?" + "+nT+" Taz":"")+" · building "+Math.round(Wb)+" × "+Math.round(Lb)+" ft"+(nIn?" · "+nIn+" inside walls":"")+". Undo puts it all back.");setTimeout(hideBanner,5000);
 });
 
 /* ---------- Auto-place fans ---------- */
@@ -3205,7 +3286,7 @@ async function buildPDF(status){
     doc.setFontSize(9);
     for(const f of sortFans()){
       const brand=S.brands[f.brand]?S.brands[f.brand].name:'Unknown';
-      const line=['#'+(f.label||''),brand,f.dia||'Size not checked',f.volt||'Voltage not checked',f.control||'Control not checked',f.fa+' FA',f.status, f.chain?('Chain '+f.chain+' / '+(f.chainPos||'?')):'',f.notes||''].filter(Boolean).join(' | ');
+      const line=['#'+(f.label||''),f.kind==='taz'?'Taz fan'+(f.air!=null?' airflow '+['right','down-right','down','down-left','left','up-left','up','up-right'][Math.round(f.air/45)%8]:''):'',brand,f.dia||'Size not checked',f.volt||'Voltage not checked',f.control||'Control not checked',f.fa+' FA',f.status, f.chain?('Chain '+f.chain+' / '+(f.chainPos||'?')):'',f.notes||''].filter(Boolean).join(' | ');
       const lines=doc.splitTextToSize(line,540);const height=lines.length*12+12;
       if(y+height>744){doc.addPage();y=48;}doc.text(lines,36,y);y+=height;
     }
@@ -3216,9 +3297,9 @@ async function buildPDF(status){
   }catch(e){status.textContent='PDF failed: '+e.message;console.error(e);uiAlert('PDF failed: '+e.message);}
 }
 function exportCSV(){
-  const head=["Tag","Brand","Size","Voltage","Control","Chain","ChainPos","FA","Status","Notes"];
+  const head=["Tag","Type","Airflow","Brand","Size","Voltage","Control","Chain","ChainPos","FA","Status","Notes"];
   const rows=[head];
-  sortFans().forEach(f=>rows.push([f.label||"",S.brands[f.brand]?S.brands[f.brand].name:"",f.dia||"",f.volt||"",f.control||"",f.chain||"",f.chainPos||"",f.fa,f.status,(f.notes||"").replace(/\s+/g," ").trim()]));
+  sortFans().forEach(f=>rows.push([f.label||"",f.kind==="taz"?"Taz":"HVLS",airName(f.air),S.brands[f.brand]?S.brands[f.brand].name:"",f.dia||"",f.volt||"",f.control||"",f.chain||"",f.chainPos||"",f.fa,f.status,(f.notes||"").replace(/\s+/g," ").trim()]));
   const csv=rows.map(r=>r.map(v=>{v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(",")).join("\r\n");
   const blob=new Blob([csv],{type:"text/csv"});const fname=(S.job.replace(/[^\w]+/g,"_")||"fan_schedule")+".csv";
   const file=new File([blob],fname,{type:"text/csv"});

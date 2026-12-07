@@ -269,5 +269,85 @@
     return parseFloat(s);
   }
 
-  window.FGPrint = { detect, findScale };
+
+  /* ---- tap one symbol, find the rest (black-and-white prints) ---- */
+  const MCACHE = new WeakMap();
+  function inkOf(canvas) {
+    let c = MCACHE.get(canvas); if (c) return c;
+    const maxDim = Math.max(canvas.width, canvas.height), f = Math.min(1, 1800 / maxDim);
+    const W = Math.max(1, Math.round(canvas.width * f)), H = Math.max(1, Math.round(canvas.height * f));
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(canvas, 0, 0, W, H);
+    const px = g.getImageData(0, 0, W, H).data, ink = new Uint8Array(W * H);
+    for (let i = 0, j = 0; i < W * H; i++, j += 4) { const l = 0.3 * px[j] + 0.59 * px[j + 1] + 0.11 * px[j + 2]; if (l < 200) ink[i] = 1; }   // thin CAD lines in a JPEG come out light gray
+    const near = new Uint8Array(W * H);      // ink grown by 1 px: tolerance for thin, blurry lines
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (!ink[y * W + x]) continue;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < W && Y < H) near[Y * W + X] = 1; } }
+    c = { W, H, f, ink, near }; MCACHE.set(canvas, c); return c;
+  }
+  // grow a square around the tap until its edge is nearly clear of ink: that square is the symbol
+  function symbolBox(M, cx, cy) {
+    const { W, H, ink } = M, maxR = Math.round(Math.max(W, H) * 0.06);
+    let best = null;
+    for (let r = 4; r <= maxR; r++) {
+      let n = 0, hit = 0, inside = 0;
+      for (let k = -r; k <= r; k++) for (const [x, y] of [[cx + k, cy - r], [cx + k, cy + r], [cx - r, cy + k], [cx + r, cy + k]]) { n++; if (x >= 0 && y >= 0 && x < W && y < H && ink[y * W + x]) hit++; }
+      for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if (x >= 0 && y >= 0 && x < W && y < H && ink[y * W + x]) inside++;
+      if (inside >= 12 && hit / n < 0.08) { best = r; break; }
+    }
+    return best || Math.round(Math.max(W, H) * 0.02);
+  }
+  function rotPts(pts, a) { const c = Math.cos(a), s = Math.sin(a); return pts.map(([x, y]) => [Math.round(x * c - y * s), Math.round(x * s + y * c)]); }
+  function matchSymbol(canvas, tx, ty) {
+    const M = inkOf(canvas), { W, H, f, ink, near } = M;
+    let cx = Math.round(tx * f), cy = Math.round(ty * f);
+    // grow from the tap itself (tapping inside an open square takes the square);
+    // only if that finds nothing, snap to the nearest ink so a near-miss still picks the symbol
+    let bestD = 1e9, sx = cx, sy = cy;
+    let near0 = 0; for (let y = cy - 12; y <= cy + 12; y++) for (let x = cx - 12; x <= cx + 12; x++) if (x >= 0 && y >= 0 && x < W && y < H && ink[y * W + x]) near0++;
+    if (near0) bestD = 0; else
+    for (let y = cy - 12; y <= cy + 12; y++) for (let x = cx - 12; x <= cx + 12; x++) if (x >= 0 && y >= 0 && x < W && y < H && ink[y * W + x]) { const d = (x - cx) ** 2 + (y - cy) ** 2; if (d < bestD) { bestD = d; sx = x; sy = y; } }
+    if (bestD === 1e9) return { hits: [], size: 0 };
+    if (!bestD) { sx = cx; sy = cy; }
+    let r = symbolBox(M, sx, sy);
+    // centre the box on the symbol's ink
+    let mx = 0, my = 0, n = 0;
+    for (let y = sy - r; y <= sy + r; y++) for (let x = sx - r; x <= sx + r; x++) if (x >= 0 && y >= 0 && x < W && y < H && ink[y * W + x]) { mx += x; my += y; n++; }
+    cx = Math.round(mx / n); cy = Math.round(my / n); r = symbolBox(M, cx, cy);
+    const on = [], off = [];
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+      const X = cx + x, Y = cy + y; if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+      if (ink[Y * W + X]) on.push([x, y]); else if (!near[Y * W + X] && (x + y) % 2 === 0) off.push([x, y]);
+    }
+    if (on.length < 8) return { hits: [], size: 0 };
+    // up to ~400 ink points and ~400 blank points keep it quick on a phone
+    const thin = (a, m) => a.length <= m ? a : a.filter((_, i) => i % Math.ceil(a.length / m) === 0);
+    const ON = thin(on, 400), OFF = thin(off, 400);
+    const angles = []; for (let k = 0; k < 8; k++) angles.push(k * Math.PI / 8);
+    const scoreAt = (onP, offP, X, Y, cut) => {
+      let h = 0, miss = 0; const lim = onP.length * (1 - cut);
+      for (const [dx, dy] of onP) { const x = X + dx, y = Y + dy; if (x >= 0 && y >= 0 && x < W && y < H && near[y * W + x]) h++; else if (++miss > lim) return -1; }
+      let bad = 0; for (const [dx, dy] of offP) { const x = X + dx, y = Y + dy; if (x >= 0 && y >= 0 && x < W && y < H && ink[y * W + x]) bad++; }
+      return h / onP.length - 0.8 * bad / Math.max(1, offP.length);
+    };
+    const CUT = 0.72, found = [];
+    for (const a of angles) {
+      const onP = rotPts(ON, a), offP = rotPts(OFF, a);
+      // anchor: the template ink point nearest the middle; only spots where that point has ink can match
+      let ai = 0, ad = 1e9; onP.forEach(([x, y], i) => { const d = x * x + y * y; if (d < ad) { ad = d; ai = i; } });
+      const [ax, ay] = onP[ai];
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {   // symbols near the sheet edge count too
+        if (!ink[y * W + x]) continue;
+        const X = x - ax, Y = y - ay, sc = scoreAt(onP, offP, X, Y, CUT);
+        if (sc >= CUT) found.push({ x: X, y: Y, s: sc, a });
+      }
+    }
+    // keep the best match in each spot
+    found.sort((p, q) => q.s - p.s);
+    const keep = [], rr = r * 1.2;
+    for (const p of found) if (!keep.some(k => (k.x - p.x) ** 2 + (k.y - p.y) ** 2 < rr * rr)) keep.push(p);
+    return { size: (2 * r + 1) / f, hits: keep.map(p => ({ x: p.x / f, y: p.y / f, d: (2 * r + 1) / f, s: +p.s.toFixed(2), rot: Math.round(p.a * 180 / Math.PI) })) };
+  }
+
+  window.FGPrint = { detect, findScale, matchSymbol };
 })();
