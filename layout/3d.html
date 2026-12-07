@@ -82,13 +82,28 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-
 </section>
 <div id="empty"><p>Nothing to show yet. Draw the building or place fans in the 2D plan, then tap 3D again.</p></div>
 
+<script>
+/* Back to 2D works even if 3D can't start. */
+window.fg3dBack=function(){
+  if(window.parent!==window){try{window.parent.postMessage({type:'fg3d-close'},location.origin);}catch(e){}return;}
+  if(history.length>1&&document.referrer&&document.referrer.indexOf('/layout/')>-1)history.back();else location.replace('index.html'+(location.hash||''));
+};
+document.getElementById('close').addEventListener('click',function(){window.fg3dBack();});
+window.fg3dFail=function(msg){var e=document.getElementById('empty');e.style.display='grid';e.innerHTML='<p>3D could not start on this device: '+String(msg).replace(/[<>&]/g,'')+'<br><br>Tap ‹ 2D to go back.</p>';};
+window.addEventListener('error',function(e){if(!window.fg3dStarted)window.fg3dFail(e.message||'error');});
+window.addEventListener('unhandledrejection',function(e){if(!window.fg3dStarted)window.fg3dFail((e.reason&&e.reason.message)||'error');});
+</script>
 <script type="module">
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 {
 const $ = id => document.getElementById(id);
 const parentWin = window.parent !== window ? window.parent : null;
-const send = msg => { if (parentWin) parentWin.postMessage(msg, location.origin); };
+const send = msg => {
+  if (parentWin) { parentWin.postMessage(msg, location.origin); return; }
+  if (msg.type === 'fg3d-heights') { try { sessionStorage.setItem('fg3d-heights', JSON.stringify({ job: P && P.job, h3d: msg.h3d })); } catch (e) {} }
+  else if (msg.type === 'fg3d-close') window.fg3dBack();
+};
 
 let P = null;                          // plan from Layout
 let H = { ceil: 32, drop: 6, rack: 20, cov: 4 };
@@ -403,7 +418,6 @@ toggle('tCov', 'cov', () => covGroup.visible = ui.cov);
 toggle('tLbl', 'lbl', () => lblGroup.visible = ui.lbl);
 toggle('tSpin', 'spin');
 toggle('top', 'top', frame);
-$('close').addEventListener('click', () => send({ type: 'fg3d-close' }));
 $('fold').addEventListener('click', () => {
   const closed = !$('panel').classList.contains('closed');
   $('panel').classList.toggle('closed', closed); $('fold').setAttribute('aria-expanded', !closed);
@@ -411,12 +425,15 @@ $('fold').addEventListener('click', () => {
 if (innerWidth < 700) { $('panel').classList.add('closed'); $('fold').setAttribute('aria-expanded', 'false'); }
 
 /* ----- plan in ----- */
-addEventListener('message', e => {
-  if (e.origin !== location.origin || !e.data || e.data.type !== 'fg3d-load') return;
-  P = e.data.plan || {};
+function loadPlan(plan) {
+  P = plan || {};
   if (P.h3d) for (const k in H) { const v = num(P.h3d[k], NaN); if (isFinite(v)) H[k] = v; }
   $('job').textContent = P.job || 'Plan';
   fillInputs(); build(); frame();
+}
+addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'fg3d-load') return;
+  loadPlan(e.data.plan);
 });
 
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -428,7 +445,13 @@ renderer.setAnimationLoop(() => {
   if (ui.spin) for (const r of rotors) r.rotation.y -= 0.9 * dt;
   controls.update(); renderer.render(scene, camera);
 });
-send({ type: 'fg3d-ready' });
+window.fg3dStarted = true;
+if (parentWin) send({ type: 'fg3d-ready' });
+else {
+  let plan = null;
+  try { plan = JSON.parse(sessionStorage.getItem('fg3d-plan') || 'null'); } catch (e) {}
+  if (plan) loadPlan(plan); else window.fg3dFail('no plan was handed over. Go back and tap 3D again.');
+}
 }
 </script>
 </body>
