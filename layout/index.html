@@ -255,8 +255,12 @@ body[data-tool=layout] #layoutSaveStatus.fail{display:block!important;color:#ff9
 #prEdit .pe-air span{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}#prEdit .pe-air .seg{flex:1}
 #prEdit .pe-air .seg button{min-width:0;padding:0 6px}
 #peCompass{position:absolute;width:168px;height:168px;transform:translate(-50%,-50%);z-index:3;border-radius:50%;background:radial-gradient(circle,rgba(0,0,0,0) 0 36px,rgba(139,92,246,.9) 37px 39px,rgba(14,17,23,.82) 40px)}
-#peCompass button{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid #A78BFA;background:#1F2633;color:#fff;font-size:20px;font-weight:800;line-height:1}
-#peCompass button.on{background:#8B5CF6;border-color:#fff}
+#peCompass button{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:1.5px solid rgba(167,139,250,.7);background:#1F2633;color:#E9E3FF;display:grid;place-items:center;padding:0}
+#peCompass button.on{background:#8B5CF6;border-color:#8B5CF6;color:#fff}
+.airseg{display:grid!important;grid-template-columns:repeat(9,1fr);gap:4px}
+.airseg button{height:44px;min-width:0!important;padding:0!important;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text)}
+.airseg button.on{background:#8B5CF6!important;border-color:#8B5CF6!important;color:#fff!important}
+.airseg button svg{display:block}
 #peCompass button.mid{width:auto;height:34px;margin:0;padding:0 12px;border-radius:999px;transform:translateX(-50%);font-size:13px;border-color:#555;color:#fff;background:#3a1d1d;white-space:nowrap}
 body[data-tool=layout] .bar .job{overflow:hidden;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--panel2)}
 body[data-tool=layout] .bar .job .name{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -402,7 +406,7 @@ body.shared .bar .job .name::after{content:""}
     <span><span class="ring" style="border-color:var(--warn)"></span>Maybe FA</span>
     <span>Dashed = relocate</span>
   </div>
-  <p class="hint" style="margin-top:14px;text-align:center;opacity:.7;">Build 2026.12.07e · Taz airflow on the print</p>
+  <p class="hint" style="margin-top:14px;text-align:center;opacity:.7;">Build 2026.12.07f · Matching airflow arrows, print keeps its shape</p>
 </div>
 
 <!-- Help & tour wizard (live guide, pinned top) -->
@@ -556,6 +560,7 @@ body.shared .bar .job .name::after{content:""}
       <label>Length (ft)<input id="peL" inputmode="decimal" placeholder="top to bottom"></label>
     </div>
     <p class="pe-note" id="peNote"></p>
+    <div class="field" id="peFitWrap" hidden><label class="pe-lbl">Width and length don't match the print's shape</label><div class="seg" id="peFit"></div></div>
     <div class="field"><label class="pe-lbl">Fan size (ft)</label><div class="seg" id="peDia"></div></div>
     <div class="field" id="peWallsWrap"><label class="pe-lbl" id="peWallsLbl">Inside walls from the print</label><div class="seg" id="peWalls"></div></div>
     <div class="field" id="peModeWrap"><label class="pe-lbl">This layout already has things on it</label><div class="seg" id="peMode"></div></div>
@@ -645,6 +650,29 @@ const STATUSES=["Existing","Relocate","New","Remove"];
 const FAS=["Has","Needs","Maybe"];
 const FA_COLOR={Has:"#22C55E",Needs:"#EF4444",Maybe:"#F5B82E"};
 const AIRFLOW=[["→",0],["↘",45],["↓",90],["↙",135],["←",180],["↖",225],["↑",270],["↗",315]];
+const AIR_WORDS={0:"right",45:"down-right",90:"down",135:"down-left",180:"left",225:"up-left",270:"up",315:"up-right"};
+/* The airflow arrow: a straight shaft and a solid head, both rounded. Proportions are shared by the
+   button icons, the print overlay and the plan, so every arrow in the app looks the same. */
+const ARROW={head:0.39,half:0.31,shaft:0.15};   // of the arrow's length
+function airIcon(deg,size){size=size||22;const L=16,h=L*ARROW.head,w=L*ARROW.half,sw=L*ARROW.shaft,x0=4,x1=20,xb=x1-h;
+  return '<svg viewBox="0 0 24 24" width="'+size+'" height="'+size+'" aria-hidden="true" style="transform:rotate('+deg+'deg)"><path d="M'+x0+' 12H'+(xb+0.5)+'" stroke="currentColor" stroke-width="'+sw.toFixed(2)+'" stroke-linecap="round"/><path d="M'+x1+' 12L'+xb+' '+(12-w)+'L'+xb+' '+(12+w)+'Z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';}
+const AIR_NONE_ICON='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7.5"/><path d="M6.8 17.2 17.2 6.8"/></svg>';
+/* a row of 9 buttons: none + 8 directions, all drawn with the same icon */
+function airButtons(id,cur,cb){const el=document.getElementById(id);el.innerHTML="";el.classList.add("airseg");
+  [null].concat(AIRFLOW.map(o=>o[1])).forEach(deg=>{const b=document.createElement("button");b.type="button";
+    b.innerHTML=deg==null?AIR_NONE_ICON:airIcon(deg);b.setAttribute("aria-label",deg==null?"No airflow set":"Airflow "+AIR_WORDS[deg]);
+    if(deg===cur||(deg==null&&cur==null))b.classList.add("on");
+    b.onclick=()=>{cb(deg);[...el.children].forEach(c=>c.classList.remove("on"));b.classList.add("on");};el.appendChild(b);});}
+/* draw the same arrow on a canvas: from r0 to r1 along angle a (radians) */
+function drawAirArrow(c,x,y,a,r0,r1,fill,outline,dpr){
+  const L=r1-r0,h=L*ARROW.head,w=L*ARROW.half,sw=L*ARROW.shaft,ca=Math.cos(a),sa=Math.sin(a);
+  const P=(d,o)=>[x+ca*(r0+d)-sa*o,y+sa*(r0+d)+ca*o];
+  const path=()=>{c.beginPath();c.moveTo(...P(0,0));c.lineTo(...P(L-h+0.5,0));};
+  const head=()=>{c.beginPath();c.moveTo(...P(L,0));c.lineTo(...P(L-h,-w));c.lineTo(...P(L-h,w));c.closePath();};
+  c.save();c.lineCap="round";c.lineJoin="round";
+  c.strokeStyle=outline;c.lineWidth=sw+3*dpr;path();c.stroke();head();c.lineWidth=3*dpr+1.4;c.stroke();
+  c.strokeStyle=fill;c.lineWidth=sw;path();c.stroke();head();c.fillStyle=fill;c.fill();c.lineWidth=1.4;c.stroke();
+  c.restore();}
 const airName=a=>{if(a==null)return "";const m=AIRFLOW.find(o=>o[1]===((Math.round(a/45)*45)%360+360)%360);return m?m[0]:"";};
 // older layouts have no Taz brand: slot it in after Ztech and shift the fans' brand numbers to match
 function tazBrand(){let i=S.brands.findIndex(b=>/taz/i.test(b.name));if(i>=0)return i;
@@ -1416,11 +1444,7 @@ function drawScene(c, tx, fanR, dpr, live){
     c.shadowColor="transparent";c.shadowBlur=0;
     c.restore();
     // airflow arrow (Taz louvers): from the fan edge outward
-    if(f.air!=null){const a=f.air*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),r0=fanR+5*dpr,r1=fanR*2.4+8*dpr,hw=6*dpr;
-      const x0=x+ca*r0,y0=y+sa*r0,x1=x+ca*r1,y1=y+sa*r1;
-      c.save();c.lineCap="round";c.strokeStyle="rgba(0,0,0,.55)";c.lineWidth=6*dpr;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke();
-      c.strokeStyle="#A78BFA";c.lineWidth=3.2*dpr;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke();
-      c.fillStyle="#A78BFA";c.beginPath();c.moveTo(x1+ca*hw*1.6,y1+sa*hw*1.6);c.lineTo(x1-sa*hw,y1+ca*hw);c.lineTo(x1+sa*hw,y1-ca*hw);c.closePath();c.fill();c.restore();}
+    if(f.air!=null)drawAirArrow(c,x,y,f.air*Math.PI/180,fanR+4*dpr,fanR+26*dpr,"#A78BFA","rgba(14,17,23,.75)",dpr);
     // status badges
     if(f.status==="New")miniBadge(c,x+fanR*0.9,y-fanR*0.9,"+","#22C55E",dpr);
     if(f.status==="Relocate")miniBadge(c,x+fanR*0.9,y-fanR*0.9,"↗","#FF7A1A",dpr);
@@ -2088,7 +2112,7 @@ function openFan(f){
   editId=f.id;sel={kind:"fan",id:f.id};refreshCtx();render();
   document.getElementById("fanTitle").textContent=(fanIsTaz(f)?"Taz fan ":"Fan ")+(f.label?("#"+f.label):"");
   document.getElementById("airWrap").style.display=fanIsTaz(f)?"":"none";
-  buildSeg("airSeg",["None"].concat(AIRFLOW.map(o=>o[0])),f.air==null?"None":airName(f.air),v=>{pushHistory();const m=AIRFLOW.find(o=>o[0]===v);f.air=m?m[1]:null;if(f.air!=null)lastTazAir=f.air;render();scheduleSave();});
+  airButtons("airSeg",f.air==null?null:((Math.round(f.air/45)*45)%360+360)%360,deg=>{pushHistory();f.air=deg;if(deg!=null)lastTazAir=deg;render();scheduleSave();});
   const bs=document.getElementById("brandSwats");bs.innerHTML="";
   S.brands.forEach((b,i)=>{const d=document.createElement("div");d.className="swat"+(i===f.brand?" on":"");
     d.style.background=b.color;const sp=document.createElement("span");sp.textContent=b.name;d.appendChild(sp);
@@ -2863,7 +2887,7 @@ function openPrintEditor(){
   const d=PR.det;
   // every detected symbol, all colors, duplicates (same spot, two colors) folded together
   const all=[];d.colors.forEach((c,ci)=>c.fans.forEach(f=>{if(all.some(o=>Math.hypot(o.x-f.x,o.y-f.y)<Math.max(o.d,f.d)*0.5))return;all.push({x:f.x,y:f.y,d:f.d,ci,off:false});}));
-  PE.fans=all;PE.colorsOn=d.colors.map(c=>c.fans.length>1);PE.boxMoved=false;PE.groups=[];PE.pick=null;PE.air=null;PE.lastKind=null;PE.box=guessBox(d,all.filter(peShown));PE.zoom=1;
+  PE.fans=all;PE.colorsOn=d.colors.map(c=>c.fans.length>1);PE.boxMoved=false;PE.groups=[];PE.pick=null;PE.air=null;PE.lastKind=null;PE.fit="Keep the print's shape";{const fw=document.getElementById("peFitWrap");fw.hidden=true;delete fw.dataset.built;}PE.box=guessBox(d,all.filter(peShown));PE.zoom=1;
   document.getElementById("peStatus").textContent=d.colors.some(c=>c.fans.length>1)?"":"Black-and-white print? Tap Find HVLS or Find Taz, then tap one of those symbols on the print.";
   ["peFindHvls","peFindTaz"].forEach(id=>document.getElementById(id).classList.remove("on"));
   peAirSeg();
@@ -2903,7 +2927,7 @@ function peGroupChips(){
   const anyTaz=PE.groups.some(g=>g.kind==="taz")||PE.fans.some(f=>f.kind==="taz");
   document.getElementById("peAirWrap").classList.toggle("show",anyTaz);document.getElementById("peAirHint").hidden=!anyTaz;
 }
-function peAirSeg(){buildSeg("peAir",["–"].concat(AIRFLOW.map(o=>o[0])),PE.air==null?"–":airName(PE.air),v=>{const m=AIRFLOW.find(o=>o[0]===v);PE.air=m?m[1]:null;PE.fans.forEach(f=>{if(f.kind==="taz")f.air=PE.air;});peDraw();});}
+function peAirSeg(){airButtons("peAir",PE.air,deg=>{PE.air=deg;PE.fans.forEach(f=>{if(f.kind==="taz")f.air=PE.air;});peDraw();});}
 function peStartFind(kind){
   PE.pick=PE.pick===kind?null:kind;
   document.getElementById("peFindHvls").classList.toggle("on",PE.pick==="hvls");document.getElementById("peFindTaz").classList.toggle("on",PE.pick==="taz");
@@ -2942,9 +2966,11 @@ function peDraw(){
     const col=f.gi!=null?(f.kind==="taz"?"#8B5CF6":"#0EA5E9"):f.ci<0?(f.kind==="taz"?"#8B5CF6":"#FF7A1A"):d.colors[f.ci].hex;
     if(f.kind==="taz")el("rect",{x:f.x-r,y:f.y-r,width:2*r,height:2*r,rx:r*0.25,fill:on?"rgba(255,255,255,.15)":"rgba(0,0,0,.35)",stroke:on?col:"#888","stroke-width":(on?4:2)*u});
     else el("circle",{cx:f.x,cy:f.y,r,fill:on?"rgba(255,255,255,.15)":"rgba(0,0,0,.35)",stroke:on?col:"#888","stroke-width":(on?4:2)*u});
-    if(on&&f.kind==="taz"&&f.air!=null){const a=f.air*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),r0=r+2*u,r1=r+26*u,hw=6*u;
-      el("line",{x1:f.x+ca*r0,y1:f.y+sa*r0,x2:f.x+ca*r1,y2:f.y+sa*r1,stroke:"#8B5CF6","stroke-width":4*u,"stroke-linecap":"round"});
-      el("path",{d:"M"+(f.x+ca*(r1+hw*1.6))+" "+(f.y+sa*(r1+hw*1.6))+"L"+(f.x+ca*r1-sa*hw)+" "+(f.y+sa*r1+ca*hw)+"L"+(f.x+ca*r1+sa*hw)+" "+(f.y+sa*r1-ca*hw)+"Z",fill:"#8B5CF6"});}
+    if(on&&f.kind==="taz"&&f.air!=null){const a=f.air*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),r0=r+3*u,L=24*u,h=L*ARROW.head,w=L*ARROW.half;
+      const P=(d,o)=>(f.x+ca*(r0+d)-sa*o)+" "+(f.y+sa*(r0+d)+ca*o);
+      const g=el("g",{fill:"#8B5CF6",stroke:"#8B5CF6","stroke-linecap":"round","stroke-linejoin":"round"});
+      const sh=document.createElementNS(NS,"path");sh.setAttribute("d","M"+P(0,0)+"L"+P(L-h+0.5*u,0));sh.setAttribute("stroke-width",L*ARROW.shaft);sh.setAttribute("fill","none");g.appendChild(sh);
+      const hd=document.createElementNS(NS,"path");hd.setAttribute("d","M"+P(L,0)+"L"+P(L-h,-w)+"L"+P(L-h,w)+"Z");hd.setAttribute("stroke-width",1.4*u);g.appendChild(hd);}
     if(!on){el("line",{x1:f.x-r*.6,y1:f.y-r*.6,x2:f.x+r*.6,y2:f.y+r*.6,stroke:"#888","stroke-width":2.5*u});el("line",{x1:f.x+r*.6,y1:f.y-r*.6,x2:f.x-r*.6,y2:f.y+r*.6,stroke:"#888","stroke-width":2.5*u});}});
   [["x0","y0"],["x1","y0"],["x1","y1"],["x0","y1"]].forEach(([kx,ky])=>{const h=el("circle",{cx:b[kx],cy:b[ky],r:13*u,fill:"#FF7A1A",stroke:"#231200","stroke-width":2*u,class:"h"});h.dataset.kx=kx;h.dataset.ky=ky;});
   peNote();
@@ -2955,9 +2981,12 @@ function peNote(){
   document.getElementById("peCount").textContent=live.length+" fan"+(live.length===1?"":"s")+" inside the building"+(live.length?" ("+Object.entries(byColor).map(([k,v])=>v+" "+k).join(", ")+")":"");
   const note=document.getElementById("peNote");
   if(!(Wf>0)){note.innerHTML=PR.ftPerPx?"Filled in from the sheet scale "+escapeHtml(PR.scaleLabel)+". Check it against the print.":"Type the building width from the print. Add the length too: some prints are stretched, and two numbers fix that.";return;}
-  const kx=Wf/(b.x1-b.x0),ky=Lf>0?Lf/(b.y1-b.y0):kx,out=[];
+  const kx=Wf/(b.x1-b.x0),ky0=Lf>0?Lf/(b.y1-b.y0):kx,mis=Math.abs(ky0/kx-1)>0.03,ky=mis&&PE.fit==="Stretch to fit both"?ky0:kx,out=[];
+  const fw=document.getElementById("peFitWrap");fw.hidden=!mis;
+  if(mis&&!fw.dataset.built){fw.dataset.built="1";buildSeg("peFit",["Keep the print's shape","Stretch to fit both"],PE.fit,v=>{PE.fit=v;peNote();});}
   if(!(Lf>0))out.push("Length works out to <b>"+Math.round((b.y1-b.y0)*kx)+" ft</b>.");
-  else{const st=ky/kx;if(Math.abs(st-1)>0.06)out.push("The print is stretched "+Math.round(Math.abs(st-1)*100)+"% — the layout fixes that.");}
+  else if(mis&&ky===kx)out.push("Keeping the print's shape: the length will be <b>"+Math.round((b.y1-b.y0)*kx)+" ft</b> (you typed "+Lf+"). Move the corners, or pick Stretch if the print itself is squashed.");
+  else if(mis)out.push("Stretching the print "+Math.round(Math.abs(ky/kx-1)*100)+"% to fit both numbers.");
   if(PR.det.spacing)out.push("Fan to fan along a row: about <b>"+Math.round(PR.det.spacing*kx)+" ft</b>. If that's far off the print, move the corners.");
   note.innerHTML=out.join(" ");
 }
@@ -2998,10 +3027,10 @@ function peCompassOpen(f){
   // centred on the symbol (see-through middle) but kept inside the picture
   const box=document.getElementById("peZoomBox").getBoundingClientRect(),px=f.x/PR.det.w*box.width,py=f.y/PR.det.h*box.height;
   c.style.left=Math.max(84,Math.min(box.width-84,px))+"px";c.style.top=Math.max(84,Math.min(box.height-84,py))+"px";
-  AIRFLOW.forEach(([lbl,deg])=>{const b=document.createElement("button");b.type="button";b.textContent=lbl;b.className=f.air===deg?"on":"";
+  AIRFLOW.forEach(([lbl,deg])=>{const b=document.createElement("button");b.type="button";b.innerHTML=airIcon(deg,24);b.setAttribute("aria-label","Airflow "+AIR_WORDS[deg]);b.className=f.air===deg?"on":"";
     const a=deg*Math.PI/180;b.style.left=(84+Math.cos(a)*R)+"px";b.style.top=(84+Math.sin(a)*R)+"px";
     b.onclick=e=>{e.stopPropagation();if(Date.now()-PE.compassAt<400)return;f.air=deg;lastTazAir=deg;peCompassClose();peDraw();};c.appendChild(b);});
-  const m=document.createElement("button");m.type="button";m.className="mid";m.textContent="✕ Not a fan";m.style.left="84px";m.style.top="172px";
+  const m=document.createElement("button");m.type="button";m.className="mid";m.textContent="Not a fan";m.style.left="84px";m.style.top="172px";
   m.onclick=e=>{e.stopPropagation();if(Date.now()-PE.compassAt<400)return;if(f.ci===-1)PE.fans.splice(PE.fans.indexOf(f),1);else f.off=true;peCompassClose();peDraw();};c.appendChild(m);
   c.hidden=false;PE.compassAt=Date.now();   // the tap that opened it must not also press a button under the finger
 }
@@ -3013,7 +3042,7 @@ document.getElementById("peGo").addEventListener("click",()=>{
   if(!PR)return;
   const d=PR.det,b=PE.box,Wf=parseFloat(document.getElementById("peW").value),Lf=parseFloat(document.getElementById("peL").value);
   if(!(Wf>0)){uiAlert("Enter the building width in feet so the layout is the right size.");document.getElementById("peW").focus();return;}
-  const kx=Wf/(b.x1-b.x0),ky=Lf>0?Lf/(b.y1-b.y0):kx,X=x=>(x-b.x0)*kx,Y=y=>(y-b.y0)*ky;
+  const kx=Wf/(b.x1-b.x0),ky0=Lf>0?Lf/(b.y1-b.y0):kx,ky=(Math.abs(ky0/kx-1)>0.03&&PE.fit==="Stretch to fit both")?ky0:kx,X=x=>(x-b.x0)*kx,Y=y=>(y-b.y0)*ky;
   const fans=peLive().slice();
   pushHistory();
   if(PE.mode==="Replace what's there"){S.walls=[];S.fans=[];S.links=[];S.taps=[];S.devices=[];S.nextNum=1;}
@@ -3329,7 +3358,7 @@ async function buildPDF(status){
 function exportCSV(){
   const head=["Tag","Type","Airflow","Brand","Size","Voltage","Control","Chain","ChainPos","FA","Status","Notes"];
   const rows=[head];
-  sortFans().forEach(f=>rows.push([f.label||"",fanIsTaz(f)?"Taz":"HVLS",airName(f.air),S.brands[f.brand]?S.brands[f.brand].name:"",f.dia||"",f.volt||"",f.control||"",f.chain||"",f.chainPos||"",f.fa,f.status,(f.notes||"").replace(/\s+/g," ").trim()]));
+  sortFans().forEach(f=>rows.push([f.label||"",fanIsTaz(f)?"Taz":"HVLS",f.air==null?"":AIR_WORDS[((Math.round(f.air/45)*45)%360+360)%360],S.brands[f.brand]?S.brands[f.brand].name:"",f.dia||"",f.volt||"",f.control||"",f.chain||"",f.chainPos||"",f.fa,f.status,(f.notes||"").replace(/\s+/g," ").trim()]));
   const csv=rows.map(r=>r.map(v=>{v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(",")).join("\r\n");
   const blob=new Blob([csv],{type:"text/csv"});const fname=(S.job.replace(/[^\w]+/g,"_")||"fan_schedule")+".csv";
   const file=new File([blob],fname,{type:"text/csv"});
