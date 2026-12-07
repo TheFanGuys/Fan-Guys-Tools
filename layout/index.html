@@ -225,6 +225,28 @@ body[data-tool=layout] #layoutSaveStatus{display:none!important}
 body[data-tool=layout] #layoutSaveStatus.fail{display:block!important;color:#ff9a9a;border-color:#5b2020}
 #layoutExportStatus:not(:empty){top:auto!important;left:50%!important;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 140px)!important;z-index:9!important;font-size:13px!important;padding:10px 14px!important;border-radius:10px!important;max-width:90%}
 #layoutExportStatus a{margin-left:8px}
+/* ---- check the print ---- */
+#prEdit{position:fixed;inset:0;z-index:2450;background:var(--bg,#0E1117);overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 24px)}
+#prEdit[hidden]{display:none}
+#prEdit .pe-top{display:flex;align-items:center;gap:10px;margin-bottom:6px}#prEdit .pe-top b{flex:1;text-align:center;font-size:17px}
+#prEdit .pe-tb{height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-weight:700}
+#prEdit .pe-hint{margin:0 0 8px;font-size:13px;color:var(--muted);line-height:1.35}
+#prEdit .pe-colors{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+#prEdit .pe-colors button{height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);font-weight:700}
+#prEdit .pe-colors button.on{color:var(--text);border-color:var(--amber)}
+#prEdit .pe-colors i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+#prEdit .pe-stage{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;-webkit-overflow-scrolling:touch}
+#prEdit .pe-zoom{position:relative;width:100%}
+#prEdit .pe-zoom img{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;pointer-events:none}
+#prEdit .pe-zoom svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-x pan-y}
+#prEdit .pe-zoom svg .h{touch-action:none;cursor:grab}
+#prEdit .pe-form{margin-top:12px}
+#prEdit .pe-count{font-weight:800;font-size:16px;margin-bottom:10px}
+#prEdit .pe-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#prEdit .pe-two label,#prEdit .pe-lbl{display:block;font-size:12px;font-weight:700;color:var(--muted)}
+#prEdit .pe-two input{display:block;width:100%;margin-top:5px;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:18px;padding:0 12px}
+#prEdit .pe-note{font-size:13px;color:var(--muted);margin:8px 0 12px;line-height:1.35;min-height:18px}
+#prEdit .pe-note b{color:var(--text)}
 body[data-tool=layout] .bar .job{overflow:hidden;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--panel2)}
 body[data-tool=layout] .bar .job .name{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body[data-tool=layout] .bar .job .name::after{content:" ⌄";color:var(--muted)}
@@ -368,7 +390,7 @@ body.shared .bar .job .name::after{content:""}
     <span><span class="ring" style="border-color:var(--warn)"></span>Maybe FA</span>
     <span>Dashed = relocate</span>
   </div>
-  <p class="hint" style="margin-top:14px;text-align:center;opacity:.7;">Build 2026.12.07b · Start flow + tool bar</p>
+  <p class="hint" style="margin-top:14px;text-align:center;opacity:.7;">Build 2026.12.07c · Check the print</p>
 </div>
 
 <!-- Help & tour wizard (live guide, pinned top) -->
@@ -501,24 +523,25 @@ body.shared .bar .job .name::after{content:""}
   <div class="hint" id="addrStatus" style="min-height:18px;margin-top:12px;color:var(--amber2);font-weight:700;"></div>
 </div>
 
-<!-- Build from job print sheet -->
-<div class="scrim" id="printScrim"></div>
-<div class="sheet" id="printSheet" inert aria-hidden="true">
-  <div class="grab"></div>
-  <h3>From the job print</h3>
-  <p class="hint" id="prFound" style="font-weight:700;color:var(--text)"></p>
-  <div class="field" id="prColorWrap"><label>Fan symbols are this color</label><div class="seg" id="prColor"></div></div>
-  <div class="field"><label id="prRefLabel">Building width, left to right (ft)</label><input class="inp" id="prRefFt" inputmode="decimal"></div>
-  <p class="hint" id="prScaleNote"></p>
-  <div class="field"><label>Fan size (ft)</label><div class="seg" id="prDia"></div></div>
-  <div class="field"><label>Walls from the print</label><div class="seg" id="prWalls"></div></div>
-  <div class="field"><label>This plan</label><div class="seg" id="prMode"></div></div>
-  <p class="hint">Auto-detect reads straight wall lines and colored fan symbols. Check the count against the print, then drag, add or delete anything it missed.</p>
-  <div class="row">
-    <button class="btn" id="prCancel">Cancel</button>
-    <button class="btn primary" id="prGo">Build plan</button>
+<!-- Check the print (full screen) -->
+<div id="prEdit" hidden role="dialog" aria-modal="true" aria-label="Check the print">
+  <div class="pe-top"><button type="button" class="pe-tb" id="peCancel">Cancel</button><b>Check the print</b><button type="button" class="pe-tb" id="peZoom">Zoom +</button></div>
+  <p class="pe-hint">Drag the <span style="color:var(--amber)">orange corners</span> onto the outside walls. Tap a dot to take it out; tap an empty spot inside to add a fan.</p>
+  <div class="pe-colors" id="peColors"></div>
+  <div class="pe-stage" id="peStage"><div class="pe-zoom" id="peZoomBox"><img id="peImg" alt="Job print"><svg id="peSvg" xmlns="http://www.w3.org/2000/svg"></svg></div></div>
+  <div class="pe-form">
+    <div class="pe-count" id="peCount"></div>
+    <div class="pe-two">
+      <label>Building width (ft)<input id="peW" inputmode="decimal" placeholder="left to right"></label>
+      <label>Length (ft)<input id="peL" inputmode="decimal" placeholder="top to bottom"></label>
+    </div>
+    <p class="pe-note" id="peNote"></p>
+    <div class="field"><label class="pe-lbl">Fan size (ft)</label><div class="seg" id="peDia"></div></div>
+    <div class="field" id="peWallsWrap"><label class="pe-lbl" id="peWallsLbl">Inside walls from the print</label><div class="seg" id="peWalls"></div></div>
+    <div class="field" id="peModeWrap"><label class="pe-lbl">This layout already has things on it</label><div class="seg" id="peMode"></div></div>
+    <button type="button" class="btn primary" id="peGo">Build the layout</button>
+    <button type="button" class="btn" id="peBg" style="margin-top:10px">Just show the print behind the layout</button>
   </div>
-  <button class="btn" id="prBgOnly" style="margin-top:10px">Just show it behind the plan (no fans or walls)</button>
 </div>
 
 <!-- Auto-place fans sheet -->
@@ -2036,7 +2059,7 @@ function openSheet(n){
   if(n==='layers'){updateLayersUI();updateViewLabels();}
 }
 function closeSheet(n){document.getElementById(n+'Scrim').classList.remove('show');const el=document.getElementById(n+'Sheet');el.classList.remove('show');el.inert=true;el.setAttribute('aria-hidden','true');}
-["fan","jobs","menu","brand","dev","bldg","building","addr","cgrid","rack","layers","shell","auto","print"].forEach(n=>document.getElementById(n+"Scrim").addEventListener("click",()=>closeSheet(n)));
+["fan","jobs","menu","brand","dev","bldg","building","addr","cgrid","rack","layers","shell","auto"].forEach(n=>document.getElementById(n+"Scrim").addEventListener("click",()=>closeSheet(n)));
 let tipsOff=false; try{tipsOff=FGTStore.getItem("lp_tips_off")==="1";}catch(e){}
 function refreshTipsBtn(){const t=document.getElementById("mTips");if(t)t.textContent=tipsOff?"Tips: off":"Tips: on";}
 function showBanner(t){
@@ -2719,75 +2742,160 @@ document.getElementById("printInput").addEventListener("change",async e=>{
     await new Promise(r=>setTimeout(r,30));
     const det=FGPrint.detect(canvas);
     hideBanner();
-    PR={det,canvas,ftPerPx,scaleLabel,color:0,dia:24,walls:det.walls.length?"Add walls":"Skip",mode:(S.fans.length||S.walls.length)?"Add to plan":"Add to plan"};
-    openPrintSheet();
+    PR={det,canvas,ftPerPx,scaleLabel};
+    openPrintEditor();
   }catch(err){hideBanner();uiAlert('Could not read the print: '+err.message);}
 });
-function prRef(){   // reference span in print pixels: building box from walls, else outer fans
-  const d=PR.det,fans=(d.colors[PR.color]||{fans:[]}).fans;
-  const V_=d.walls.filter(w=>Math.abs(w.x1-w.x2)<1);
-  if(PR.walls!=="Skip"&&V_.length>1){const xs=V_.map(w=>w.x1);return {px:Math.max(...xs)-Math.min(...xs),what:"Building width, outside wall to outside wall (ft)"};}
-  if(fans.length>1){const xs=fans.map(f=>f.x);const px=Math.max(...xs)-Math.min(...xs);if(px>1)return {px,what:"Left-most fan to right-most fan, center to center (ft)"};}
-  return null;
+/* ---------- Check the print: drag the building box, fix the fans, enter feet ---------- */
+const PE={};
+const hueName=h=>h<20||h>=335?"red":h<45?"orange":h<70?"yellow":h<170?"green":h<200?"teal":h<260?"blue":h<300?"purple":"pink";
+function guessBox(det,fans){
+  if(det.building)return Object.assign({},det.building);
+  const W=det.w,H=det.h,maxDim=Math.max(W,H);
+  if(!fans.length)return {x0:W*0.05,y0:H*0.05,x1:W*0.95,y1:H*0.95};
+  const xs=fans.map(f=>f.x),ys=fans.map(f=>f.y),fx0=Math.min(...xs),fx1=Math.max(...xs),fy0=Math.min(...ys),fy1=Math.max(...ys);
+  const md=fans.map(f=>f.d).sort((a,b)=>a-b)[fans.length>>1]||maxDim*0.02;
+  // merge collinear pieces (a dimension line broken by its label is still one line)
+  const group=(ls,horiz)=>{const out=[];ls.forEach(l=>{const a=horiz?l.y1:l.x1,s0=horiz?Math.min(l.x1,l.x2):Math.min(l.y1,l.y2),s1=horiz?Math.max(l.x1,l.x2):Math.max(l.y1,l.y2);
+    const g=out.find(o=>Math.abs(o.a-a)<=3);if(g){g.len+=s1-s0;g.s0=Math.min(g.s0,s0);g.s1=Math.max(g.s1,s1);}else out.push({a,s0,s1,len:s1-s0});});return out;};
+  const src=(det.lines||[]).concat(det.walls);const hz=group(src.filter(w=>Math.abs(w.y1-w.y2)<1),true),vt=group(src.filter(w=>Math.abs(w.x1-w.x2)<1),false);
+  const span=(fy1-fy0)||md,spanX=(fx1-fx0)||md,n=fans.length;
+  const pick=(ls,need,side)=>{let best=null;ls.forEach(l=>{if(l.len<need*0.3)return;
+      const ins=fans.filter(f=>side==="L"?f.x>l.a:side==="R"?f.x<l.a:side==="T"?f.y>l.a:f.y<l.a),inside=ins.length;
+      if(inside<n*0.85||!inside)return;
+      const ix=ins.map(f=>f.x),iy=ins.map(f=>f.y);   // gap to the fans it keeps (a legend outside doesn't count)
+      const dist=side==="L"?Math.min(...ix)-l.a:side==="R"?l.a-Math.max(...ix):side==="T"?Math.min(...iy)-l.a:l.a-Math.max(...iy);
+      if(dist<-md)return;
+      const score=Math.abs(dist)+(n-inside)*md*4;
+      if(!best||score<best.score)best={a:l.a,score};});return best&&best.a;};
+  const pad=Math.max(md,(det.spacing||md*3)*0.5);
+  let x0=pick(vt,span,"L"),x1=pick(vt,span,"R"),y0=pick(hz,spanX,"T"),y1=pick(hz,spanX,"B");
+  // a side with no line: pad from the fans, but stay clear of fans that sit outside the other found sides (legend)
+  const core=fans.filter(f=>(y1==null||f.y<y1)&&(y0==null||f.y>y0)&&(x0==null||f.x>x0)&&(x1==null||f.x<x1));
+  const cx=core.length?core:fans,c=k=>cx.map(f=>f[k]);
+  if(x0==null)x0=Math.max(0,Math.min(...c("x"))-pad);if(x1==null)x1=Math.min(W,Math.max(...c("x"))+pad);
+  if(y0==null)y0=Math.max(0,Math.min(...c("y"))-pad);if(y1==null)y1=Math.min(H,Math.max(...c("y"))+pad);
+  return {x0,y0,x1,y1};
 }
-function prUpdate(){
-  const d=PR.det,fans=(d.colors[PR.color]||{fans:[]}).fans,ref=prRef();
-  document.getElementById("prFound").textContent=fans.length+" fan symbol"+(fans.length===1?"":"s")+" · "+d.walls.length+" wall line"+(d.walls.length===1?"":"s")+" found";
-  const inp=document.getElementById("prRefFt");
-  document.getElementById("prRefLabel").textContent=ref?ref.what:"No walls or fans found to measure";
-  if(ref&&PR.ftPerPx&&!inp.dataset.touched)inp.value=Math.round(ref.px*PR.ftPerPx);
-  document.getElementById("prScaleNote").textContent=PR.ftPerPx?("Filled in from the sheet scale "+PR.scaleLabel+". If the PDF was printed to fit a smaller page this will be off — check it against a dimension you know."):"No drawing scale found on the sheet. Enter this one measurement and everything else scales from it.";
-  document.getElementById("prGo").disabled=!fans.length&&!(PR.walls!=="Skip"&&d.walls.length);
-}
-function openPrintSheet(){
+function openPrintEditor(){
   const d=PR.det;
-  document.getElementById("prRefFt").value="";delete document.getElementById("prRefFt").dataset.touched;
-  const wrap=document.getElementById("prColorWrap"),box=document.getElementById("prColor");box.innerHTML="";
-  wrap.style.display=d.colors.length>1?"":"none";
-  d.colors.forEach((c,i)=>{const b=document.createElement("button");b.type="button";
-    b.innerHTML='<span style="display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px;background:'+c.hex+'"></span>'+c.fans.length;
-    b.className=i===PR.color?"on":"";b.setAttribute("aria-pressed",i===PR.color);
-    b.onclick=()=>{PR.color=i;[...box.children].forEach((x,j)=>{x.className=j===i?"on":"";x.setAttribute("aria-pressed",j===i);});prUpdate();};box.appendChild(b);});
-  buildSeg("prDia",["8","10","12","16","20","24"],String(PR.dia),v=>{PR.dia=+v;});
-  buildSeg("prWalls",["Add walls","Skip"],PR.walls,v=>{PR.walls=v;prUpdate();});
-  buildSeg("prMode",["Add to plan","Replace walls & fans"],PR.mode,v=>{PR.mode=v;});
-  prUpdate();openSheet("print");
-  if(!d.colors.length)uiAlert("No colored fan symbols found. If the fans are drawn in black, place them by hand. Walls can still be added, or use Just show it behind the plan.");
+  // every detected symbol, all colors, duplicates (same spot, two colors) folded together
+  const all=[];d.colors.forEach((c,ci)=>c.fans.forEach(f=>{if(all.some(o=>Math.hypot(o.x-f.x,o.y-f.y)<Math.max(o.d,f.d)*0.5))return;all.push({x:f.x,y:f.y,d:f.d,ci,off:false});}));
+  PE.fans=all;PE.colorsOn=d.colors.map(()=>true);PE.box=guessBox(d,all);PE.zoom=1;
+  PE.dia=24;PE.walls="Add";PE.mode=(S.fans.length||S.walls.length)?"Add to this layout":"Add to this layout";
+  const img=document.getElementById("peImg");img.src=PR.canvas.toDataURL("image/jpeg",0.85);
+  const svg=document.getElementById("peSvg");svg.setAttribute("viewBox","0 0 "+d.w+" "+d.h);svg.setAttribute("preserveAspectRatio","none");
+  document.getElementById("peZoomBox").style.width="100%";document.getElementById("peZoom").textContent="Zoom +";
+  // colors
+  const cbox=document.getElementById("peColors");cbox.innerHTML="";
+  d.colors.forEach((c,i)=>{const b=document.createElement("button");b.type="button";b.className="on";
+    b.innerHTML='<i style="background:'+c.hex+'"></i>'+hueName(c.hue)+' · '+all.filter(f=>f.ci===i).length;
+    b.onclick=()=>{PE.colorsOn[i]=!PE.colorsOn[i];b.classList.toggle("on",PE.colorsOn[i]);peDraw();};cbox.appendChild(b);});
+  if(!d.colors.length){const p=document.createElement("span");p.className="pe-note";p.textContent="No colored fan symbols found. Tap the print to add each fan, or use Just show the print.";cbox.appendChild(p);}
+  // feet
+  const W=document.getElementById("peW"),L=document.getElementById("peL");W.value="";L.value="";
+  if(PR.ftPerPx){W.value=Math.round((PE.box.x1-PE.box.x0)*PR.ftPerPx);L.value=Math.round((PE.box.y1-PE.box.y0)*PR.ftPerPx);}
+  W.oninput=L.oninput=peNote;
+  buildSeg("peDia",["8","10","12","16","20","24"],String(PE.dia),v=>{PE.dia=+v;});
+  const inner=peInnerWalls().length;document.getElementById("peWallsWrap").style.display=inner?"":"none";
+  document.getElementById("peWallsLbl").textContent="Inside walls found on the print ("+inner+")";
+  buildSeg("peWalls",["Add","Skip"],PE.walls,v=>{PE.walls=v;peDraw();});
+  document.getElementById("peModeWrap").style.display=(S.fans.length||S.walls.length)?"":"none";
+  buildSeg("peMode",["Replace what's there","Add to this layout"],(S.fans.length||S.walls.length)?"Replace what's there":"Add to this layout",v=>{PE.mode=v;});
+  PE.mode=(S.fans.length||S.walls.length)?"Replace what's there":"Add to this layout";
+  document.getElementById("prEdit").hidden=false;document.getElementById("prEdit").scrollTop=0;
+  img.onload=()=>peDraw();if(img.complete)peDraw();
 }
-document.getElementById("prRefFt").addEventListener("input",e=>{e.target.dataset.touched="1";});
-document.getElementById("prCancel").addEventListener("click",()=>{closeSheet("print");PR=null;});
-document.getElementById("prBgOnly").addEventListener("click",()=>{if(!PR)return;const c=PR.canvas;closeSheet("print");PR=null;setPlanBackground(c);uiAlert("Print added behind the plan. Enter a known distance in feet, then tap its two ends to set the scale.");});
-document.getElementById("prGo").addEventListener("click",()=>{
+function peInnerWalls(){const b=PE.box,t=Math.max(PR.det.w,PR.det.h)*0.012,inB=(x,y)=>x>b.x0+t&&x<b.x1-t&&y>b.y0+t&&y<b.y1-t;
+  return PR.det.walls.filter(w=>!w.shell&&inB(w.x1,w.y1)&&inB(w.x2,w.y2));}
+function peLive(){const b=PE.box,m=4;return PE.fans.filter(f=>!f.off&&(f.ci<0||PE.colorsOn[f.ci])&&f.x>b.x0-m&&f.x<b.x1+m&&f.y>b.y0-m&&f.y<b.y1+m);}
+function peUnit(){const svg=document.getElementById("peSvg"),r=svg.getBoundingClientRect();return r.width?PR.det.w/r.width:1;}
+function peDraw(){
+  const svg=document.getElementById("peSvg"),u=peUnit(),b=PE.box,d=PR.det,NS="http://www.w3.org/2000/svg";
+  svg.innerHTML="";
+  const el=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);svg.appendChild(e);return e;};
+  // dim outside the building
+  el("path",{d:"M0 0H"+d.w+"V"+d.h+"H0Z M"+b.x0+" "+b.y0+"V"+b.y1+"H"+b.x1+"V"+b.y0+"Z","fill-rule":"evenodd",fill:"rgba(14,17,23,.38)"});
+  if(PE.walls==="Add")peInnerWalls().forEach(w=>el("line",{x1:w.x1,y1:w.y1,x2:w.x2,y2:w.y2,stroke:"#FF7A1A","stroke-width":2*u,"stroke-dasharray":(6*u)+" "+(4*u)}));
+  el("rect",{x:b.x0,y:b.y0,width:b.x1-b.x0,height:b.y1-b.y0,fill:"none",stroke:"#FF7A1A","stroke-width":3*u});
+  const live=new Set(peLive());
+  PE.fans.forEach(f=>{if(f.ci>=0&&!PE.colorsOn[f.ci])return;const on=live.has(f),r=Math.max(f.d/2+3*u,10*u);
+    const col=f.ci<0?"#FF7A1A":d.colors[f.ci].hex;
+    el("circle",{cx:f.x,cy:f.y,r,fill:on?"rgba(255,255,255,.15)":"rgba(0,0,0,.35)",stroke:on?col:"#888","stroke-width":(on?4:2)*u});
+    if(!on){el("line",{x1:f.x-r*.6,y1:f.y-r*.6,x2:f.x+r*.6,y2:f.y+r*.6,stroke:"#888","stroke-width":2.5*u});el("line",{x1:f.x+r*.6,y1:f.y-r*.6,x2:f.x-r*.6,y2:f.y+r*.6,stroke:"#888","stroke-width":2.5*u});}});
+  [["x0","y0"],["x1","y0"],["x1","y1"],["x0","y1"]].forEach(([kx,ky])=>{const h=el("circle",{cx:b[kx],cy:b[ky],r:13*u,fill:"#FF7A1A",stroke:"#231200","stroke-width":2*u,class:"h"});h.dataset.kx=kx;h.dataset.ky=ky;});
+  peNote();
+}
+function peNote(){
+  const live=peLive(),b=PE.box,Wf=parseFloat(document.getElementById("peW").value),Lf=parseFloat(document.getElementById("peL").value);
+  const byColor={};live.forEach(f=>{const n=f.ci<0?"added":hueName(PR.det.colors[f.ci].hue);byColor[n]=(byColor[n]||0)+1;});
+  document.getElementById("peCount").textContent=live.length+" fan"+(live.length===1?"":"s")+" inside the building"+(live.length?" ("+Object.entries(byColor).map(([k,v])=>v+" "+k).join(", ")+")":"");
+  const note=document.getElementById("peNote");
+  if(!(Wf>0)){note.innerHTML=PR.ftPerPx?"Filled in from the sheet scale "+escapeHtml(PR.scaleLabel)+". Check it against the print.":"Type the building width from the print. Add the length too: some prints are stretched, and two numbers fix that.";return;}
+  const kx=Wf/(b.x1-b.x0),ky=Lf>0?Lf/(b.y1-b.y0):kx,out=[];
+  if(!(Lf>0))out.push("Length works out to <b>"+Math.round((b.y1-b.y0)*kx)+" ft</b>.");
+  else{const st=ky/kx;if(Math.abs(st-1)>0.06)out.push("The print is stretched "+Math.round(Math.abs(st-1)*100)+"% — the layout fixes that.");}
+  if(PR.det.spacing)out.push("Fan to fan along a row: about <b>"+Math.round(PR.det.spacing*kx)+" ft</b>. If that's far off the print, move the corners.");
+  note.innerHTML=out.join(" ");
+}
+(function(){
+  const svg=document.getElementById("peSvg");let drag=null,down=null;
+  const pt=e=>{const m=svg.getScreenCTM();if(!m)return[0,0];const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());return[p.x,p.y];};
+  svg.addEventListener("pointerdown",e=>{
+    const t=e.target;
+    if(t.classList&&t.classList.contains("h")){e.preventDefault();drag={kx:t.dataset.kx,ky:t.dataset.ky};svg.setPointerCapture(e.pointerId);return;}
+    down={x:e.clientX,y:e.clientY,t:Date.now()};
+  });
+  svg.addEventListener("pointermove",e=>{if(!drag)return;e.preventDefault();const[x,y]=pt(e),b=PE.box,min=20*peUnit();
+    b[drag.kx]=Math.max(0,Math.min(PR.det.w,x));b[drag.ky]=Math.max(0,Math.min(PR.det.h,y));
+    if(b.x1-b.x0<min){if(drag.kx==="x0")b.x0=b.x1-min;else b.x1=b.x0+min;}
+    if(b.y1-b.y0<min){if(drag.ky==="y0")b.y0=b.y1-min;else b.y1=b.y0+min;}
+    peDraw();});
+  const up=e=>{
+    if(drag){drag=null;try{svg.releasePointerCapture(e.pointerId);}catch(_){}peDraw();return;}
+    if(!down)return;const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y)>8;down=null;if(moved||e.type!=="pointerup")return;
+    const[x,y]=pt(e),u=peUnit();
+    const hit=PE.fans.filter(f=>f.ci<0||PE.colorsOn[f.ci]).map(f=>({f,dd:Math.hypot(f.x-x,f.y-y)})).filter(o=>o.dd<=Math.max(o.f.d/2+6*u,16*u)).sort((a,b)=>a.dd-b.dd)[0];
+    if(hit){if(hit.f.ci<0)PE.fans.splice(PE.fans.indexOf(hit.f),1);else hit.f.off=!hit.f.off;}
+    else{const b=PE.box;if(x>b.x0&&x<b.x1&&y>b.y0&&y<b.y1){const md=PE.fans.length?PE.fans.map(f=>f.d).sort((a,b)=>a-b)[PE.fans.length>>1]:24*u;PE.fans.push({x,y,d:md,ci:-1,off:false});}}
+    peDraw();
+  };
+  svg.addEventListener("pointerup",up);svg.addEventListener("pointercancel",up);
+  addEventListener("resize",()=>{if(!document.getElementById("prEdit").hidden)peDraw();});
+})();
+document.getElementById("peZoom").addEventListener("click",()=>{
+  PE.zoom=PE.zoom>=3?1:PE.zoom+1;document.getElementById("peZoomBox").style.width=(PE.zoom*100)+"%";
+  document.getElementById("peZoom").textContent=PE.zoom>=3?"Zoom –":"Zoom +";requestAnimationFrame(peDraw);
+});
+function peClose(){document.getElementById("prEdit").hidden=true;document.getElementById("peImg").removeAttribute("src");document.getElementById("peSvg").innerHTML="";}
+document.getElementById("peCancel").addEventListener("click",()=>{peClose();PR=null;});
+document.getElementById("peBg").addEventListener("click",()=>{if(!PR)return;const c=PR.canvas;peClose();PR=null;setPlanBackground(c);uiAlert("Print added behind the layout. Enter a known distance in feet, then tap its two ends to set the scale.");});
+document.getElementById("peGo").addEventListener("click",()=>{
   if(!PR)return;
-  const d=PR.det,ref=prRef(),feet=parseFloat(document.getElementById("prRefFt").value);
-  if(!ref||!(feet>0)){uiAlert("Enter the measurement in feet so the plan is the right size.");return;}
-  const k=feet/ref.px;                                   // feet per print pixel
-  const fans=(d.colors[PR.color]||{fans:[]}).fans.slice();
+  const d=PR.det,b=PE.box,Wf=parseFloat(document.getElementById("peW").value),Lf=parseFloat(document.getElementById("peL").value);
+  if(!(Wf>0)){uiAlert("Enter the building width in feet so the layout is the right size.");document.getElementById("peW").focus();return;}
+  const kx=Wf/(b.x1-b.x0),ky=Lf>0?Lf/(b.y1-b.y0):kx,X=x=>(x-b.x0)*kx,Y=y=>(y-b.y0)*ky;
+  const fans=peLive().slice();
   pushHistory();
-  if(PR.mode==="Replace walls & fans"){S.walls=[];S.fans=[];S.links=[];S.taps=[];S.nextNum=1;}
-  // background: the print itself, scaled to match
-  const bmax=1600,bk=Math.min(1,bmax/Math.max(PR.canvas.width,PR.canvas.height));
-  const bc=document.createElement("canvas");bc.width=Math.round(PR.canvas.width*bk);bc.height=Math.round(PR.canvas.height*bk);
+  if(PE.mode==="Replace what's there"){S.walls=[];S.fans=[];S.links=[];S.taps=[];S.devices=[];S.nextNum=1;}
+  // background: the print, stretched if width and length disagree, lined up with the building box
+  const bmax=1600,bk=Math.min(1,bmax/Math.max(PR.canvas.width,PR.canvas.height)),st=ky/kx;
+  const bc=document.createElement("canvas");bc.width=Math.round(PR.canvas.width*bk);bc.height=Math.max(1,Math.round(PR.canvas.height*bk*st));
   bc.getContext("2d").drawImage(PR.canvas,0,0,bc.width,bc.height);
-  S.bg={dataUrl:bc.toDataURL("image/jpeg",.82),w:bc.width,h:bc.height,x:0,y:0,scale:k/bk,rot:0,opacity:.55,locked:true,
-        calibration:{source:"job print",knownFeet:feet,sheetScale:PR.ftPerPx?PR.scaleLabel:null,at:new Date().toISOString()}};
-  // walls: the outer box ones become the building shell
-  let nWalls=0;
-  if(PR.walls!=="Skip"&&d.walls.length){
-    // outer-most horizontal and vertical lines become the building shell
-    const H_=d.walls.filter(w=>Math.abs(w.y1-w.y2)<1),V_=d.walls.filter(w=>Math.abs(w.x1-w.x2)<1);
-    const top=H_.length?Math.min(...H_.map(w=>w.y1)):null,bot=H_.length?Math.max(...H_.map(w=>w.y1)):null;
-    const lft=V_.length?Math.min(...V_.map(w=>w.x1)):null,rgt=V_.length?Math.max(...V_.map(w=>w.x1)):null;
-    d.walls.forEach(w=>{const outer=(Math.abs(w.y1-w.y2)<1&&(w.y1===top||w.y1===bot))||(Math.abs(w.x1-w.x2)<1&&(w.x1===lft||w.x1===rgt));
-      S.walls.push({id:uid(),x1:w.x1*k,y1:w.y1*k,x2:w.x2*k,y2:w.y2*k,shell:outer});nWalls++;});
-  }
-  // fans numbered in reading order: rows top to bottom, left to right
+  S.bg={dataUrl:bc.toDataURL("image/jpeg",.82),w:bc.width,h:bc.height,x:-b.x0*kx,y:-b.y0*ky,scale:kx/bk,rot:0,opacity:.55,locked:true,
+        calibration:{source:"job print",widthFeet:Wf,lengthFeet:Lf>0?Lf:null,sheetScale:PR.ftPerPx?PR.scaleLabel:null,at:new Date().toISOString()}};
+  // outside walls = the box; inside walls if wanted
+  const Wb=X(b.x1),Lb=Y(b.y1);
+  [[0,0,Wb,0],[Wb,0,Wb,Lb],[Wb,Lb,0,Lb],[0,Lb,0,0]].forEach(w=>S.walls.push({id:uid(),x1:w[0],y1:w[1],x2:w[2],y2:w[3],shell:true}));
+  let nIn=0;if(PE.walls==="Add")peInnerWalls().forEach(w=>{S.walls.push({id:uid(),x1:X(w.x1),y1:Y(w.y1),x2:X(w.x2),y2:Y(w.y2),shell:false});nIn++;});
+  // fans in reading order: rows top to bottom, left to right
   const md=fans.length?fans.map(f=>f.d).sort((a,b)=>a-b)[fans.length>>1]:1;
-  fans.sort((a,b)=>Math.abs(a.y-b.y)>md*0.8?a.y-b.y:a.x-b.x);
-  fans.forEach(f=>S.fans.push({id:uid(),x:f.x*k,y:f.y*k,brand:activeBrand,status:"New",fa:"Needs",dia:PR.dia+" ft",label:String(S.nextNum++),reloX:null,reloY:null,volt:"",control:"",chain:"",chainPos:"",notes:"From job print"}));
-  closeSheet("print");PR=null;
+  fans.sort((a,c)=>Math.abs(a.y-c.y)>md*0.8?a.y-c.y:a.x-c.x);
+  fans.forEach(f=>S.fans.push({id:uid(),x:X(f.x),y:Y(f.y),brand:activeBrand,status:"New",fa:"Needs",dia:PE.dia+" ft",label:String(S.nextNum++),reloX:null,reloY:null,volt:"",control:"",chain:"",chainPos:"",
+    notes:"From job print"+(f.ci>=0?" · "+hueName(d.colors[f.ci].hue)+" symbol":"")}));
+  peClose();PR=null;
   loadBg(()=>{fitAll();render();});updatePhotoMenu();updateScope();refreshCtx();refreshFanSwatch();scheduleSave();
-  showBanner(fans.length+" fans and "+nWalls+" walls added. Check one known dimension — Undo puts it all back.");setTimeout(hideBanner,4500);
+  showBanner(fans.length+" fans · building "+Math.round(Wb)+" × "+Math.round(Lb)+" ft"+(nIn?" · "+nIn+" inside walls":"")+". Undo puts it all back.");setTimeout(hideBanner,5000);
 });
 
 /* ---------- Auto-place fans ---------- */

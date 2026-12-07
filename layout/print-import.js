@@ -39,7 +39,7 @@
           if (mask[q] && !lab[q]) { lab[q] = n; stack[sp++] = q; }
         }
       }
-      out.push({ x0, y0, x1, y1, px });
+      out.push({ x0, y0, x1, y1, px, big: { x0, y0, x1, y1, px } });
     }
     return out;
   }
@@ -52,6 +52,7 @@
         const a = c[i], b = c[j];
         if (a.x0 - gap <= b.x1 && b.x0 - gap <= a.x1 && a.y0 - gap <= b.y1 && b.y0 - gap <= a.y1) {
           a.x0 = Math.min(a.x0, b.x0); a.y0 = Math.min(a.y0, b.y0); a.x1 = Math.max(a.x1, b.x1); a.y1 = Math.max(a.y1, b.y1); a.px += b.px;
+          if (b.big.px > a.big.px) a.big = b.big;   // the symbol itself, not the label merged next to it
           alive[j] = false; changed = true;
         }
       }
@@ -68,12 +69,30 @@
     comps = mergeNear(comps, Math.max(3, Math.round(maxDim * 0.006)));
     const minD = maxDim * 0.004;
     comps = comps.filter(o => Math.max(o.x1 - o.x0, o.y1 - o.y0) >= minD && o.px >= 20);
+    // fan symbols are about as wide as tall and solid in the middle (spokes or blades meet there);
+    // number boxes are hollow, text like "105ft" is long and thin, dimension lines are thin
+    const looksLikeFan = b => { const w = b.x1 - b.x0 + 1, h = b.y1 - b.y0 + 1; return Math.max(w, h) / Math.min(w, h) <= 1.6 && centerFill(mask, W, b) >= 0.2; };
+    comps = comps.filter(o => {
+      if (looksLikeFan(o.big)) return true;            // the symbol alone (a label may sit next to it)
+      if (looksLikeFan(o)) { o.big = { x0: o.x0, y0: o.y0, x1: o.x1, y1: o.y1, px: o.px }; return true; }  // symbol drawn in pieces
+      return false;
+    });
     if (!comps.length) return [];
-    const ds = comps.map(o => Math.max(o.x1 - o.x0, o.y1 - o.y0)).sort((a, b) => a - b);
+    const dim = o => Math.max(o.big.x1 - o.big.x0, o.big.y1 - o.big.y0) + 1;
+    const ds = comps.map(dim).sort((a, b) => a - b);
     const med = ds[ds.length >> 1];
     return comps
-      .filter(o => { const d = Math.max(o.x1 - o.x0, o.y1 - o.y0); return d >= med * 0.5 && d <= med * 2; })
-      .map(o => ({ x: (o.x0 + o.x1) / 2, y: (o.y0 + o.y1) / 2, d: Math.max(o.x1 - o.x0, o.y1 - o.y0) }));
+      .filter(o => { const d = dim(o); return d >= med * 0.5 && d <= med * 2; })
+      .map(o => ({ x: (o.big.x0 + o.big.x1) / 2, y: (o.big.y0 + o.big.y1) / 2, d: dim(o) }));
+  }
+  function centerFill(mask, W, b) {
+    const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, r = Math.max(1.5, Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.12);
+    let n = 0, hit = 0;
+    for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
+      if ((x - cx) ** 2 + (y - cy) ** 2 > r * r) continue;
+      n++; if (mask[y * W + x]) hit++;
+    }
+    return n ? hit / n : 0;
   }
 
   /* ---- wall lines ---- */
@@ -125,7 +144,7 @@
     const W = canvas.width, H = canvas.height, maxDim = Math.max(W, H);
     const px = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
     const C = { hue: new Uint16Array(W * H), sat: new Uint8Array(W * H), val: new Uint8Array(W * H) };
-    const dark = new Uint8Array(W * H), bins = new Array(24).fill(0);
+    const dark = new Uint8Array(W * H), gray = new Uint8Array(W * H), bins = new Array(24).fill(0);
     for (let i = 0, j = 0; i < W * H; i++, j += 4) {
       const r = px[j], g = px[j + 1], b = px[j + 2], a = px[j + 3];
       if (a < 128) { C.val[i] = 255; continue; }
@@ -133,6 +152,7 @@
       C.hue[i] = Math.round(h) % 360; C.sat[i] = Math.round(s * 255); C.val[i] = Math.round(v * 255);
       if (s >= 0.35 && v >= 0.3) bins[Math.floor(h / 15) % 24]++;
       if (v < 0.45 && s < 0.35) dark[i] = 1;
+      if (v < 0.75 && s < 0.18) gray[i] = 1;
     }
     // candidate symbol colours: hue peaks with enough ink
     const colors = [], used = new Array(24).fill(false), minPx = W * H * 0.00003;
@@ -170,8 +190,55 @@
       const m = Math.max(x1 - x0, y1 - y0) * 0.2 + maxDim * 0.02;
       walls = walls.filter(w => Math.max(w.x1, w.x2) >= x0 - m && Math.min(w.x1, w.x2) <= x1 + m && Math.max(w.y1, w.y2) >= y0 - m && Math.min(w.y1, w.y2) <= y1 + m);
     }
+    // building outline: the rectangle of long lines that holds the most fan symbols (smallest one wins a tie),
+    // so dimension lines outside the building and the legend under it are left out
+    const all = colors.flatMap(c => c.fans);
+    const building = findBuilding(lineRuns(gray, W, H, true, maxDim), lineRuns(gray, W, H, false, maxDim), all, maxDim);
+    if (building) {
+      const inB = (x, y, m) => x >= building.x0 - m && x <= building.x1 + m && y >= building.y0 - m && y <= building.y1 + m;
+      colors.forEach(c => { c.fans = c.fans.filter(f => inB(f.x, f.y, 0)); });
+      for (let i = colors.length - 1; i >= 0; i--) if (!colors[i].fans.length) colors.splice(i, 1);
+      colors.sort((a, b) => b.fans.length - a.fans.length || b.pixels - a.pixels);
+      const tol = maxDim * 0.01;
+      const edge = w => (Math.abs(w.x1 - w.x2) < 1 && (Math.abs(w.x1 - building.x0) < tol || Math.abs(w.x1 - building.x1) < tol)) ||
+                        (Math.abs(w.y1 - w.y2) < 1 && (Math.abs(w.y1 - building.y0) < tol || Math.abs(w.y1 - building.y1) < tol));
+      const inner = walls.filter(w => !edge(w) && inB(w.x1, w.y1, tol) && inB(w.x2, w.y2, tol));
+      walls = [
+        { x1: building.x0, y1: building.y0, x2: building.x1, y2: building.y0, shell: true },
+        { x1: building.x1, y1: building.y0, x2: building.x1, y2: building.y1, shell: true },
+        { x1: building.x1, y1: building.y1, x2: building.x0, y2: building.y1, shell: true },
+        { x1: building.x0, y1: building.y1, x2: building.x0, y2: building.y0, shell: true }
+      ].concat(inner);
+    }
+    // typical fan-to-fan spacing along a row, for scaling when the building size isn't known
+    const pts = (colors[0] ? colors.flatMap(c => c.fans) : []);
+    let spacing = null;
+    if (pts.length > 1) {
+      const md = pts.map(f => f.d).sort((a, b) => a - b)[pts.length >> 1], gaps = [];
+      pts.forEach(a => { let best = null; pts.forEach(b => { if (b === a || Math.abs(b.y - a.y) > md * 0.6 || b.x <= a.x) return; const g = b.x - a.x; if (!best || g < best) best = g; }); if (best) gaps.push(best); });
+      if (gaps.length) spacing = gaps.sort((a, b) => a - b)[gaps.length >> 1];
+    }
     LAB = STACK = null;
-    return { colors, walls, w: W, h: H };
+    const lines = lineRuns(gray, W, H, true, maxDim).concat(lineRuns(gray, W, H, false, maxDim));   // gray + black, for the building box guess
+    return { colors, walls, lines, building, spacing, w: W, h: H };
+  }
+  function findBuilding(hz, vt, fans, maxDim) {
+    if (fans.length < 2) return null;
+    const minLen = maxDim * 0.2, covers = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0) >= (b1 - b0) * 0.85;
+    const H_ = hz.filter(l => l.x2 - l.x1 >= minLen).sort((a, b) => (b.x2 - b.x1) - (a.x2 - a.x1)).slice(0, 24);
+    const V_ = vt.filter(l => l.y2 - l.y1 >= minLen).sort((a, b) => (b.y2 - b.y1) - (a.y2 - a.y1)).slice(0, 24);
+    let best = null;
+    for (let i = 0; i < V_.length; i++) for (let j = 0; j < V_.length; j++) {
+      const L = V_[i], R = V_[j]; if (R.x1 - L.x1 < minLen) continue;
+      for (let a = 0; a < H_.length; a++) for (let b = 0; b < H_.length; b++) {
+        const T = H_[a], B = H_[b]; if (B.y1 - T.y1 < minLen * 0.5) continue;
+        const x0 = L.x1, x1 = R.x1, y0 = T.y1, y1 = B.y1;
+        if (!covers(T.x1, T.x2, x0, x1) || !covers(B.x1, B.x2, x0, x1) || !covers(L.y1, L.y2, y0, y1) || !covers(R.y1, R.y2, y0, y1)) continue;
+        const n = fans.filter(f => f.x > x0 && f.x < x1 && f.y > y0 && f.y < y1).length, area = (x1 - x0) * (y1 - y0);
+        if (n >= 2 && (!best || n > best.n || (n === best.n && area < best.area))) best = { x0, y0, x1, y1, n, area };
+      }
+    }
+    return best && { x0: best.x0, y0: best.y0, x1: best.x1, y1: best.y1 };
   }
   function hueHex(h) {
     const f = n => { const k = (n + h / 60) % 6; return Math.round(255 * (1 - 0.85 * Math.max(0, Math.min(k, 4 - k, 1)))); };
