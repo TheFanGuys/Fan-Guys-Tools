@@ -39,7 +39,7 @@
           if (mask[q] && !lab[q]) { lab[q] = n; stack[sp++] = q; }
         }
       }
-      out.push({ x0, y0, x1, y1, px });
+      out.push({ x0, y0, x1, y1, px, big: { x0, y0, x1, y1, px } });
     }
     return out;
   }
@@ -52,6 +52,7 @@
         const a = c[i], b = c[j];
         if (a.x0 - gap <= b.x1 && b.x0 - gap <= a.x1 && a.y0 - gap <= b.y1 && b.y0 - gap <= a.y1) {
           a.x0 = Math.min(a.x0, b.x0); a.y0 = Math.min(a.y0, b.y0); a.x1 = Math.max(a.x1, b.x1); a.y1 = Math.max(a.y1, b.y1); a.px += b.px;
+          if (b.big.px > a.big.px) a.big = b.big;   // the symbol itself, not the label merged next to it
           alive[j] = false; changed = true;
         }
       }
@@ -68,12 +69,30 @@
     comps = mergeNear(comps, Math.max(3, Math.round(maxDim * 0.006)));
     const minD = maxDim * 0.004;
     comps = comps.filter(o => Math.max(o.x1 - o.x0, o.y1 - o.y0) >= minD && o.px >= 20);
+    // fan symbols are about as wide as tall and solid in the middle (spokes or blades meet there);
+    // number boxes are hollow, text like "105ft" is long and thin, dimension lines are thin
+    const looksLikeFan = b => { const w = b.x1 - b.x0 + 1, h = b.y1 - b.y0 + 1; return Math.max(w, h) / Math.min(w, h) <= 1.6 && centerFill(mask, W, b) >= 0.12; };
+    comps = comps.filter(o => {
+      if (looksLikeFan(o.big)) return true;            // the symbol alone (a label may sit next to it)
+      if (looksLikeFan(o)) { o.big = { x0: o.x0, y0: o.y0, x1: o.x1, y1: o.y1, px: o.px }; return true; }  // symbol drawn in pieces
+      return false;
+    });
     if (!comps.length) return [];
-    const ds = comps.map(o => Math.max(o.x1 - o.x0, o.y1 - o.y0)).sort((a, b) => a - b);
+    const dim = o => Math.max(o.big.x1 - o.big.x0, o.big.y1 - o.big.y0) + 1;
+    const ds = comps.map(dim).sort((a, b) => a - b);
     const med = ds[ds.length >> 1];
     return comps
-      .filter(o => { const d = Math.max(o.x1 - o.x0, o.y1 - o.y0); return d >= med * 0.5 && d <= med * 2; })
-      .map(o => ({ x: (o.x0 + o.x1) / 2, y: (o.y0 + o.y1) / 2, d: Math.max(o.x1 - o.x0, o.y1 - o.y0) }));
+      .filter(o => { const d = dim(o); return d >= med * 0.5 && d <= med * 2; })
+      .map(o => ({ x: (o.big.x0 + o.big.x1) / 2, y: (o.big.y0 + o.big.y1) / 2, d: dim(o) }));
+  }
+  function centerFill(mask, W, b) {
+    const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, r = Math.max(1.5, Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.18);
+    let n = 0, hit = 0;
+    for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
+      if ((x - cx) ** 2 + (y - cy) ** 2 > r * r) continue;
+      n++; if (mask[y * W + x]) hit++;
+    }
+    return n ? hit / n : 0;
   }
 
   /* ---- wall lines ---- */
@@ -125,7 +144,7 @@
     const W = canvas.width, H = canvas.height, maxDim = Math.max(W, H);
     const px = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
     const C = { hue: new Uint16Array(W * H), sat: new Uint8Array(W * H), val: new Uint8Array(W * H) };
-    const dark = new Uint8Array(W * H), bins = new Array(24).fill(0);
+    const dark = new Uint8Array(W * H), gray = new Uint8Array(W * H), bins = new Array(24).fill(0);
     for (let i = 0, j = 0; i < W * H; i++, j += 4) {
       const r = px[j], g = px[j + 1], b = px[j + 2], a = px[j + 3];
       if (a < 128) { C.val[i] = 255; continue; }
@@ -133,6 +152,7 @@
       C.hue[i] = Math.round(h) % 360; C.sat[i] = Math.round(s * 255); C.val[i] = Math.round(v * 255);
       if (s >= 0.35 && v >= 0.3) bins[Math.floor(h / 15) % 24]++;
       if (v < 0.45 && s < 0.35) dark[i] = 1;
+      if (v < 0.75 && s < 0.18) gray[i] = 1;
     }
     // candidate symbol colours: hue peaks with enough ink
     const colors = [], used = new Array(24).fill(false), minPx = W * H * 0.00003;
@@ -170,8 +190,55 @@
       const m = Math.max(x1 - x0, y1 - y0) * 0.2 + maxDim * 0.02;
       walls = walls.filter(w => Math.max(w.x1, w.x2) >= x0 - m && Math.min(w.x1, w.x2) <= x1 + m && Math.max(w.y1, w.y2) >= y0 - m && Math.min(w.y1, w.y2) <= y1 + m);
     }
+    // building outline: the rectangle of long lines that holds the most fan symbols (smallest one wins a tie),
+    // so dimension lines outside the building and the legend under it are left out
+    const all = colors.flatMap(c => c.fans);
+    const building = findBuilding(lineRuns(gray, W, H, true, maxDim), lineRuns(gray, W, H, false, maxDim), all, maxDim);
+    if (building) {
+      const inB = (x, y, m) => x >= building.x0 - m && x <= building.x1 + m && y >= building.y0 - m && y <= building.y1 + m;
+      colors.forEach(c => { c.fans = c.fans.filter(f => inB(f.x, f.y, 0)); });
+      for (let i = colors.length - 1; i >= 0; i--) if (!colors[i].fans.length) colors.splice(i, 1);
+      colors.sort((a, b) => b.fans.length - a.fans.length || b.pixels - a.pixels);
+      const tol = maxDim * 0.01;
+      const edge = w => (Math.abs(w.x1 - w.x2) < 1 && (Math.abs(w.x1 - building.x0) < tol || Math.abs(w.x1 - building.x1) < tol)) ||
+                        (Math.abs(w.y1 - w.y2) < 1 && (Math.abs(w.y1 - building.y0) < tol || Math.abs(w.y1 - building.y1) < tol));
+      const inner = walls.filter(w => !edge(w) && inB(w.x1, w.y1, tol) && inB(w.x2, w.y2, tol));
+      walls = [
+        { x1: building.x0, y1: building.y0, x2: building.x1, y2: building.y0, shell: true },
+        { x1: building.x1, y1: building.y0, x2: building.x1, y2: building.y1, shell: true },
+        { x1: building.x1, y1: building.y1, x2: building.x0, y2: building.y1, shell: true },
+        { x1: building.x0, y1: building.y1, x2: building.x0, y2: building.y0, shell: true }
+      ].concat(inner);
+    }
+    // typical fan-to-fan spacing along a row, for scaling when the building size isn't known
+    const pts = (colors[0] ? colors.flatMap(c => c.fans) : []);
+    let spacing = null;
+    if (pts.length > 1) {
+      const md = pts.map(f => f.d).sort((a, b) => a - b)[pts.length >> 1], gaps = [];
+      pts.forEach(a => { let best = null; pts.forEach(b => { if (b === a || Math.abs(b.y - a.y) > md * 0.6 || b.x <= a.x) return; const g = b.x - a.x; if (!best || g < best) best = g; }); if (best) gaps.push(best); });
+      if (gaps.length) spacing = gaps.sort((a, b) => a - b)[gaps.length >> 1];
+    }
     LAB = STACK = null;
-    return { colors, walls, w: W, h: H };
+    const lines = lineRuns(gray, W, H, true, maxDim).concat(lineRuns(gray, W, H, false, maxDim));   // gray + black, for the building box guess
+    return { colors, walls, lines, building, spacing, w: W, h: H };
+  }
+  function findBuilding(hz, vt, fans, maxDim) {
+    if (fans.length < 2) return null;
+    const minLen = maxDim * 0.2, covers = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0) >= (b1 - b0) * 0.85;
+    const H_ = hz.filter(l => l.x2 - l.x1 >= minLen).sort((a, b) => (b.x2 - b.x1) - (a.x2 - a.x1)).slice(0, 24);
+    const V_ = vt.filter(l => l.y2 - l.y1 >= minLen).sort((a, b) => (b.y2 - b.y1) - (a.y2 - a.y1)).slice(0, 24);
+    let best = null;
+    for (let i = 0; i < V_.length; i++) for (let j = 0; j < V_.length; j++) {
+      const L = V_[i], R = V_[j]; if (R.x1 - L.x1 < minLen) continue;
+      for (let a = 0; a < H_.length; a++) for (let b = 0; b < H_.length; b++) {
+        const T = H_[a], B = H_[b]; if (B.y1 - T.y1 < minLen * 0.5) continue;
+        const x0 = L.x1, x1 = R.x1, y0 = T.y1, y1 = B.y1;
+        if (!covers(T.x1, T.x2, x0, x1) || !covers(B.x1, B.x2, x0, x1) || !covers(L.y1, L.y2, y0, y1) || !covers(R.y1, R.y2, y0, y1)) continue;
+        const n = fans.filter(f => f.x > x0 && f.x < x1 && f.y > y0 && f.y < y1).length, area = (x1 - x0) * (y1 - y0);
+        if (n >= 2 && (!best || n > best.n || (n === best.n && area < best.area))) best = { x0, y0, x1, y1, n, area };
+      }
+    }
+    return best && { x0: best.x0, y0: best.y0, x1: best.x1, y1: best.y1 };
   }
   function hueHex(h) {
     const f = n => { const k = (n + h / 60) % 6; return Math.round(255 * (1 - 0.85 * Math.max(0, Math.min(k, 4 - k, 1)))); };
@@ -202,5 +269,85 @@
     return parseFloat(s);
   }
 
-  window.FGPrint = { detect, findScale };
+
+  /* ---- tap one symbol, find the rest (black-and-white prints) ---- */
+  const MCACHE = new WeakMap();
+  function inkOf(canvas) {
+    let c = MCACHE.get(canvas); if (c) return c;
+    const maxDim = Math.max(canvas.width, canvas.height), f = Math.min(1, 1800 / maxDim);
+    const W = Math.max(1, Math.round(canvas.width * f)), H = Math.max(1, Math.round(canvas.height * f));
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(canvas, 0, 0, W, H);
+    const px = g.getImageData(0, 0, W, H).data, ink = new Uint8Array(W * H);
+    for (let i = 0, j = 0; i < W * H; i++, j += 4) { const l = 0.3 * px[j] + 0.59 * px[j + 1] + 0.11 * px[j + 2]; if (l < 200) ink[i] = 1; }   // thin CAD lines in a JPEG come out light gray
+    const near = new Uint8Array(W * H);      // ink grown by 1 px: tolerance for thin, blurry lines
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (!ink[y * W + x]) continue;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < W && Y < H) near[Y * W + X] = 1; } }
+    c = { W, H, f, ink, near }; MCACHE.set(canvas, c); return c;
+  }
+  // grow a square around the tap until its edge is nearly clear of ink: that square is the symbol
+  function symbolBox(M, cx, cy) {
+    const { W, H, ink } = M, maxR = Math.round(Math.max(W, H) * 0.06);
+    let best = null;
+    for (let r = 4; r <= maxR; r++) {
+      let n = 0, hit = 0, inside = 0;
+      for (let k = -r; k <= r; k++) for (const [x, y] of [[cx + k, cy - r], [cx + k, cy + r], [cx - r, cy + k], [cx + r, cy + k]]) { n++; if (x >= 0 && y >= 0 && x < W && y < H && ink[y * W + x]) hit++; }
+      for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if (x >= 0 && y >= 0 && x < W && y < H && ink[y * W + x]) inside++;
+      if (inside >= 12 && hit / n < 0.08) { best = r; break; }
+    }
+    return best || Math.round(Math.max(W, H) * 0.02);
+  }
+  function rotPts(pts, a) { const c = Math.cos(a), s = Math.sin(a); return pts.map(([x, y]) => [Math.round(x * c - y * s), Math.round(x * s + y * c)]); }
+  function matchSymbol(canvas, tx, ty) {
+    const M = inkOf(canvas), { W, H, f, ink, near } = M;
+    let cx = Math.round(tx * f), cy = Math.round(ty * f);
+    // grow from the tap itself (tapping inside an open square takes the square);
+    // only if that finds nothing, snap to the nearest ink so a near-miss still picks the symbol
+    let bestD = 1e9, sx = cx, sy = cy;
+    let near0 = 0; for (let y = cy - 12; y <= cy + 12; y++) for (let x = cx - 12; x <= cx + 12; x++) if (x >= 0 && y >= 0 && x < W && y < H && ink[y * W + x]) near0++;
+    if (near0) bestD = 0; else
+    for (let y = cy - 12; y <= cy + 12; y++) for (let x = cx - 12; x <= cx + 12; x++) if (x >= 0 && y >= 0 && x < W && y < H && ink[y * W + x]) { const d = (x - cx) ** 2 + (y - cy) ** 2; if (d < bestD) { bestD = d; sx = x; sy = y; } }
+    if (bestD === 1e9) return { hits: [], size: 0 };
+    if (!bestD) { sx = cx; sy = cy; }
+    let r = symbolBox(M, sx, sy);
+    // centre the box on the symbol's ink
+    let mx = 0, my = 0, n = 0;
+    for (let y = sy - r; y <= sy + r; y++) for (let x = sx - r; x <= sx + r; x++) if (x >= 0 && y >= 0 && x < W && y < H && ink[y * W + x]) { mx += x; my += y; n++; }
+    cx = Math.round(mx / n); cy = Math.round(my / n); r = symbolBox(M, cx, cy);
+    const on = [], off = [];
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+      const X = cx + x, Y = cy + y; if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+      if (ink[Y * W + X]) on.push([x, y]); else if (!near[Y * W + X] && (x + y) % 2 === 0) off.push([x, y]);
+    }
+    if (on.length < 8) return { hits: [], size: 0 };
+    // up to ~400 ink points and ~400 blank points keep it quick on a phone
+    const thin = (a, m) => a.length <= m ? a : a.filter((_, i) => i % Math.ceil(a.length / m) === 0);
+    const ON = thin(on, 400), OFF = thin(off, 400);
+    const angles = []; for (let k = 0; k < 8; k++) angles.push(k * Math.PI / 8);
+    const scoreAt = (onP, offP, X, Y, cut) => {
+      let h = 0, miss = 0; const lim = onP.length * (1 - cut);
+      for (const [dx, dy] of onP) { const x = X + dx, y = Y + dy; if (x >= 0 && y >= 0 && x < W && y < H && near[y * W + x]) h++; else if (++miss > lim) return -1; }
+      let bad = 0; for (const [dx, dy] of offP) { const x = X + dx, y = Y + dy; if (x >= 0 && y >= 0 && x < W && y < H && ink[y * W + x]) bad++; }
+      return h / onP.length - 0.8 * bad / Math.max(1, offP.length);
+    };
+    const CUT = 0.72, found = [];
+    for (const a of angles) {
+      const onP = rotPts(ON, a), offP = rotPts(OFF, a);
+      // anchor: the template ink point nearest the middle; only spots where that point has ink can match
+      let ai = 0, ad = 1e9; onP.forEach(([x, y], i) => { const d = x * x + y * y; if (d < ad) { ad = d; ai = i; } });
+      const [ax, ay] = onP[ai];
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {   // symbols near the sheet edge count too
+        if (!ink[y * W + x]) continue;
+        const X = x - ax, Y = y - ay, sc = scoreAt(onP, offP, X, Y, CUT);
+        if (sc >= CUT) found.push({ x: X, y: Y, s: sc, a });
+      }
+    }
+    // keep the best match in each spot
+    found.sort((p, q) => q.s - p.s);
+    const keep = [], rr = r * 1.2;
+    for (const p of found) if (!keep.some(k => (k.x - p.x) ** 2 + (k.y - p.y) ** 2 < rr * rr)) keep.push(p);
+    return { size: (2 * r + 1) / f, hits: keep.map(p => ({ x: p.x / f, y: p.y / f, d: (2 * r + 1) / f, s: +p.s.toFixed(2), rot: Math.round(p.a * 180 / Math.PI) })) };
+  }
+
+  window.FGPrint = { detect, findScale, matchSymbol };
 })();
