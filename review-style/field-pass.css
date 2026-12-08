@@ -1,0 +1,142 @@
+/* Actual jobsite pictures, original technical illustrations. No overrides touch print layouts. */
+@media screen{
+body[data-fg-preview]{--field-signal:#ffb15d;--field-tint:#121716;--field-trim:#46504c;--field-light:#f7efe1;--field-tool:#1c2421}
+html[data-theme=light] body[data-fg-preview], body[data-fg-preview].light{--field-signal:#9b4b00;--field-tint:#f4efe4;--field-tool:#fff9ee;--field-trim:#b4b0a1;--field-light:#262d24}
+.fg-icon,.fg-nav-icon,.fg-method-art{object-fit:contain;display:inline-block;flex:none;width:24px;height:24px;vertical-align:middle}
+html[data-theme=light] :is(.fg-icon,.fg-nav-icon,.fg-method-art),body.light :is(.fg-icon,.fg-nav-icon,.fg-method-art){filter:brightness(.58) saturate(1.55)}
+body[data-fg-preview] .workspace-nav a:has(.fg-nav-icon){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding-top:3px;padding-bottom:3px;min-height:43px;line-height:1.24}
+body[data-fg-preview] .workspace-nav .fg-nav-icon{width:22px;height:22px}
+body[data-fg-preview=home] .hero{position:relative;isolation:isolate;overflow:hidden;min-height:365px;grid-template-columns:minmax(0,1fr) minmax(0,.6fr);background:#101513;border-color:#56625a;box-shadow:none;color:#fff6e9}
+body[data-fg-preview=home] .hero-copy{padding:30px 0 41px}
+body[data-fg-preview=home] .hero h1{font-size:clamp(46px,7vw,105px);font-weight:850;letter-spacing:-.077em}
+body[data-fg-preview=home] .hero h1 span{color:#ffac55}
+body[data-fg-preview=home] .hero p{font-size:17px;color:#f5edde;max-width:330px}
+body[data-fg-preview=home] .hero :is(.hero-caption,.eyebrow){color:#e6d6c3}
+body[data-fg-preview=home] .hero .primary{background:#ffb562;color:#181511}
+.fg-hero-proof{position:absolute;z-index:-1;inset:0;margin:0}
+.fg-hero-proof>img{width:100%;height:100%;object-fit:cover;object-position:63% 48%;display:block;filter:brightness(.85) saturate(.73) contrast(1.13)}
+.fg-hero-proof:after{position:absolute;content:"";inset:0;background:linear-gradient(94deg,#101513fb 9%,#101513e9 31%,#1015131f 84%),linear-gradient(0deg,#111510d9 0%,transparent 30%)}
+.fg-hero-proof figcaption{z-index:1;position:absolute;display:flex;justify-content:space-between;gap:8px;inset:auto 14px 9px;color:#fff0d7;font:600 9px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.085em;text-shadow:0 1px 4px #000}
+.fg-hero-proof figcaption span{color:#ffbc75}
+body[data-fg-preview=home] .hero .fan-art{position:relative;z-index:1;align-self:end;opacity:1;border:1px solid #e0b17a77;border-radius:8px;background:linear-gradient(145deg,#1a211dce,#0b110fd9);padding:9px;margin:0 0 28px}
+body[data-fg-preview=home] .hero .fan-art svg{max-height:179px}
+body[data-fg-preview=home] .hero .fan-art .art-label{font-size:8px;color:#f4d4b2}
+body[data-fg-preview=home] .hero .fan-art .art-footer{color:#f4d4b2}
+body[data-fg-preview=home] .tool-link{position:relative;isolation:isolate;overflow:hidden;--card-photo:url('field-art/industrial-install.webp');--card-fade:linear-gradient(0deg,#121816 48%,#121816bd 74%,#12181609 100%);min-height:214px;background:var(--field-tool)}
+body[data-fg-preview=home] .tool-link:nth-child(2){--card-photo:url('field-art/elevated-install.webp')}
+body[data-fg-preview=home] .tool-link:nth-child(3){--card-photo:repeating-linear-gradient(0deg,#40555066 0 1px,transparent 1px 13px),repeating-linear-gradient(90deg,#40555066 0 1px,transparent 1px 13px);--card-fade:linear-gradient(0deg,#121816 44%,#1218164d 95%)}
+body[data-fg-preview=home] .tool-link:nth-child(4){--card-photo:url('field-art/fan-installation.webp')}
+body[data-fg-preview=home] .tool-link:before{content:"";position:absolute;inset:0 0 auto;height:86px;z-index:-1;background:var(--card-fade),var(--card-photo) center 51%/cover;background-color:#1a2c2b}
+body[data-fg-preview=home] .tool-link .tool-icon{width:44px;height:44px;display:grid;place-items:center;background:#111713e8;border:1px solid #c4b39388;box-shadow:0 3px 11px #080d0877}
+body[data-fg-preview=home] .tool-link .tool-icon .fg-icon{width:31px;height:31px;filter:none}
+body[data-fg-preview=home] .tool-link .tool-top small{color:#ffcf98;border-color:#d6b48c}
+body[data-fg-preview=home] .tool-link h3{margin:16px 0 4px}
+body[data-fg-preview=home] .tool-link p{color:var(--ws-muted)}
+body[data-fg-preview=home] .hero .fan-art button{font-weight:700;color:#ffeed9}
+body[data-fg-preview=home] .tech-strip{background:linear-gradient(90deg,#16221bf7 0%,#17221bec 66%,#101b16a6),url('field-art/mount-detail.webp') right 49%/cover;color:#f6eddf}
+body[data-fg-preview=home] .tech-strip p{color:#eee4d4}
+body[data-fg-preview=home] .tech-strip .fg-icon{width:37px;height:37px;filter:none}
+body[data-fg-preview=home] .home-mobile-nav a,body[data-fg-preview=home] .home-mobile-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+body[data-fg-preview=home] .home-mobile-nav .fg-icon{width:21px;height:21px}
+body[data-fg-preview=survey] .app-header{border-bottom:2px solid #bd793a;background:linear-gradient(90deg,#1a221ff7,#1a221fdf 42%,#19211cf0 100%),url('field-art/industrial-install.webp') center 44%/cover!important;color:#f9eddb}
+body[data-fg-preview=survey] .app-header h1{color:#ffead1;letter-spacing:-.04em}
+body[data-fg-preview=estimate] #header{background:linear-gradient(95deg,#121816f7,#121816cd 56%,#121816be),url('field-art/elevated-install.webp') center 49%/cover!important;border-bottom:2px solid #a76b34}
+body[data-fg-preview=estimate] #header :is(h1,p,div.brand){color:#f6efdf!important}
+body[data-fg-preview=materials] #root>div>header{background:linear-gradient(90deg,#151f1af8,#17211bdf 55%,#15211ad9),url('field-art/fan-installation.webp') center 37%/cover!important;border-bottom:2px solid #a76b34}
+body[data-fg-preview=materials] #root>div>header span{color:#f5e9da!important}
+body[data-fg-preview=tech] #root>div>div:first-child{background:linear-gradient(90deg,#15201df8,#16231fea 56%,#18221bbb),url('field-art/mount-detail.webp') right 47%/cover!important}
+body[data-fg-preview=tech] #root>div>div:first-child>div:nth-child(2)>div{color:#f6e6d0!important}
+body[data-fg-preview=layout] .start-option .fg-method-art{width:24px;height:24px;margin:0 0 3px}
+body[data-fg-preview=layout] .start-option{border-top:2px solid #986639}
+@media(max-width:760px){
+body[data-fg-preview=home] .hero{min-height:305px;grid-template-columns:1fr;padding-inline:18px}
+body[data-fg-preview=home] .hero-copy{padding:20px 0 53px}
+body[data-fg-preview=home] .hero h1{font-size:clamp(45px,12vw,64px);margin:13px 0 9px}
+body[data-fg-preview=home] .hero p{max-width:240px;font-size:14px}
+body[data-fg-preview=home] .hero .fan-art{position:absolute;right:7px;bottom:36px;width:101px;height:81px;margin:0;opacity:.8;pointer-events:auto}
+body[data-fg-preview=home] .hero .fan-art svg{max-height:56px}
+body[data-fg-preview=home] .hero .fan-art .art-footer{font-size:0;display:flex;justify-content:end}
+body[data-fg-preview=home] .hero .fan-art button{font-size:9px;padding:1px 4px;min-height:20px}
+.fg-hero-proof>img{object-position:59% 41%}
+.fg-hero-proof:after{background:linear-gradient(88deg,#101513fa 9%,#101513c9 42%,#10151331 99%),linear-gradient(0deg,#111510e9 8%,transparent 36%)}
+.fg-hero-proof figcaption{font-size:7.3px}
+body[data-fg-preview=home] .tool-link{min-height:174px}
+body[data-fg-preview=home] .tool-link:before{height:72px}
+body[data-fg-preview=home].has-project .hero{display:none}
+}
+@media(max-width:365px){.fg-hero-proof figcaption span{display:none}body[data-fg-preview=home] .hero .fan-art{bottom:30px;right:4px;width:85px}}
+}
+@media screen {
+html:not([data-theme=light]) body[data-fg-preview=home] .project-panel{
+ background:linear-gradient(106deg,#19241cf6 14%,#17211ded 55%,#16201c90),url('field-art/fan-hub.webp') right 37%/cover;
+}
+}
+
+/* The job is the start screen; the tools are actions within it. */
+body[data-fg-preview=home] .project-section {margin-top:clamp(12px,3vw,36px);margin-bottom:25px}
+body[data-fg-preview=home] .project-panel {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"identity resume" "steps steps";align-items:center;gap:15px;padding:clamp(12px,3vw,30px)}
+body[data-fg-preview=home] .project-identity {grid-area:identity;padding:0;border:none}
+body[data-fg-preview=home] .project-identity h3{overflow-wrap:anywhere}
+body[data-fg-preview=home] .project-progress {grid-area:steps;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:0;border:none}
+body[data-fg-preview=home] .project-progress:empty {display:none}
+body[data-fg-preview=home] .project-open {grid-area:resume;min-height:52px;padding:10px 16px;margin:0;font-size:16px;gap:14px;text-decoration:none}
+body[data-fg-preview=home] .project-step.job-step{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 12px;min-height:67px;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-raised);text-decoration:none;color:var(--ws-text)}
+body[data-fg-preview=home] .job-step img{width:34px;height:34px}
+body[data-fg-preview=home] .job-step strong,body[data-fg-preview=home] .job-step small{display:block;line-height:1.34}
+body[data-fg-preview=home] .job-step strong{font-weight:800;font-size:15px}
+body[data-fg-preview=home] .job-step small{font-size:12px;color:var(--ws-muted);margin-top:3px}
+body[data-fg-preview=home] .job-step b{color:var(--ws-accent);font-size:17px}
+body[data-fg-preview=home].has-project .hero{display:none}
+body[data-fg-preview=home] .hero #heroResume{display:none}
+.workspace-header .workspace-back{font-size:13px;min-width:49px;width:auto;white-space:nowrap}
+.workspace-header .job-edit{font:700 12px 'Field Sans',system-ui,sans-serif;color:var(--ws-accent);white-space:nowrap;min-height:44px;display:inline-flex;align-items:center}
+.workspace-header .job-meta{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:0;text-transform:none;font-size:10px;margin-top:2px}
+body[data-tool] input[readonly]{border-style:dashed}
+#currentJobSurvey a{color:var(--ws-accent)}
+@media(max-width:950px){body[data-fg-preview=home] .project-progress{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:550px){body[data-fg-preview=home] .project-panel{grid-template-columns:1fr;grid-template-areas:"identity" "resume" "steps";gap:10px}body[data-fg-preview=home] .project-progress{grid-template-columns:1fr;gap:6px}body[data-fg-preview=home] .project-step.job-step{min-height:51px;padding:5px 8px}body[data-fg-preview=home] .project-open{min-height:48px}body[data-fg-preview=home] .project-identity h3{margin-bottom:3px}.workspace-header #workspace-status{display:none}.workspace-header #workspace-status.failed{display:inline}.workspace-header .workspace-title{min-width:0;flex:1}}
+
+body[data-fg-preview=home].has-project .tool-section :is(.tool-grid,.section-heading){display:none}
+@media screen {
+body[data-fg-preview=home] .tool-section .tech-strip{margin:0 0 12px;min-height:91px}
+body[data-fg-preview=home] .tool-link[href="layout/"]{--card-photo:repeating-linear-gradient(0deg,#4055507a 0 1px,transparent 1px 13px),repeating-linear-gradient(90deg,#4055507a 0 1px,transparent 1px 13px)}
+body[data-fg-preview=home] .tool-link[href="survey/"]{--card-photo:url('field-art/industrial-install.webp')}
+body[data-fg-preview=home] .tool-link[href="materials/"]{--card-photo:url('field-art/materials-shelf.webp')}
+body[data-fg-preview=home] .tool-link[href="estimate/"]{--card-photo:url('field-art/elevated-install.webp')}
+.saved-addresses:not([hidden]){display:grid;gap:5px;margin:3px 0 10px}
+.saved-address-btn{padding:9px 12px;min-height:44px;text-align:left;background:var(--ws-raised);color:var(--ws-text);border:1px solid var(--ws-line);border-radius:6px}
+.saved-address-btn:focus-visible,.saved-address-btn:hover{border-color:var(--ws-accent)}
+body[data-fg-preview=survey] :is(.nav-icon,.ti,.page-header h2 img) img,body[data-fg-preview=survey] .page-header h2 img{width:26px;height:26px;vertical-align:middle}
+body[data-fg-preview=survey] .mob-tab .ti img{width:23px;height:23px}
+body[data-fg-preview=survey] .page-header h2 img{margin-right:8px}
+@media(max-width:760px){
+body[data-fg-preview=home].has-project .hero,body[data-fg-preview=home] .hero{display:flex;flex-direction:column;align-items:stretch;gap:0;min-height:0;padding:0;margin-block:13px 10px}
+body[data-fg-preview=home] main{display:flex;flex-direction:column}
+body[data-fg-preview=home] .project-section{order:0}
+body[data-fg-preview=home] .tool-section{order:1}
+body[data-fg-preview=home] :is(.recovery-banner,.sample-callout){order:2}
+body[data-fg-preview=home] .hero{order:3}
+body[data-fg-preview=home] .home-footer{order:4}
+body[data-fg-preview=home] .hero .fg-hero-proof{position:relative;z-index:0;inset:auto;order:2;aspect-ratio:16/9}
+body[data-fg-preview=home] .hero .fg-hero-proof>img{object-position:center 47%;filter:brightness(1.04) saturate(.92)}
+body[data-fg-preview=home] .hero .fg-hero-proof:after{background:linear-gradient(0deg,#101513d9 0%,transparent 30%)}
+body[data-fg-preview=home] .hero .hero-copy{order:1;padding:14px 16px 13px}
+body[data-fg-preview=home] .hero .hero-copy :is(.hero-caption,.eyebrow,p,#heroResume){display:none}
+body[data-fg-preview=home] .hero .hero-copy h1{font-size:25px;margin:1px 0;letter-spacing:-.04em}
+body[data-fg-preview=home] .hero .hero-copy h1 br{display:none}
+body[data-fg-preview=home] .hero .hero-copy h1 span:before{content:" "}
+body[data-fg-preview=home] .hero .fan-art{display:none}
+body[data-fg-preview=home] .home-mobile-nav :is(a,button){width:20%;min-width:0}
+body[data-fg-preview=home] .home-mobile-nav a:first-child{color:var(--ws-accent)}
+}}
+@media screen {
+body[data-fg-preview=home] .tech-quick{margin:15px 0 0}
+body[data-fg-preview=home] .tech-quick .tech-strip{margin:0;min-height:63px;padding:10px 15px}
+body[data-fg-preview=home] .tech-quick h3{margin:0}
+body[data-fg-preview=home] .tech-quick p{margin:1px 0 0}
+@media(max-width:760px){body[data-fg-preview=home] .tech-quick{order:-10;margin:7px 0 0}
+body[data-fg-preview=home] .tech-quick .tech-strip h3{font-size:19px}
+body[data-fg-preview=home] .tech-quick .tech-strip p{font-size:11px}
+body[data-fg-preview=home] .tech-quick .tech-strip small{display:none}
+body[data-fg-preview=home] .tech-quick .tech-strip{min-height:56px}}
+}

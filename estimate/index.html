@@ -169,7 +169,7 @@
   </style>
 <link rel="stylesheet" href="../shared/workspace.css">
 
-<script src="../shared/workspace.js" defer></script>
+<script src="../shared/workspace.js" defer></script><link rel="stylesheet" href="../shared/job-handoff.css"><script src="../shared/job-handoff.js" data-tool="estimate" defer></script>
 <link rel="stylesheet" href="../shared/rebrand.css"></head>
 <body>
 
@@ -186,7 +186,7 @@
   </div>
 </div>
 
-<div id="app">
+<div id="job-handoff-anchor"></div><div id="app">
 
   <div class="estimate-phase"><span>01 / SCOPE</span><strong>Fans & installation</strong><small>Build the mixed install first</small></div>
   <div class="section">
@@ -1279,6 +1279,15 @@ document.getElementById('add-misc-btn').addEventListener('click', function () {
   document.addEventListener('change', save, true);
   document.addEventListener('click', save, true);
   window.addEventListener('pagehide', function() { try { FGTStore.setItem(KEY, JSON.stringify(snapshot())); } catch (e) {} });
+  window.FGApplySurveyEstimate=function(record){
+    const target=qtyByType[record.scope]; if(!target)return 0;
+    let applied=0;
+    for(const [model,count] of Object.entries(record.models||{})){
+      if(Object.prototype.hasOwnProperty.call(target,model)&&!target[model]&&Number.isInteger(count)&&count>0){target[model]=count;applied++;}
+    }
+    if(applied){buildFanGrid();updateFanTotal();save();}
+    return applied;
+  };
 })();
 </script>
 </body>
