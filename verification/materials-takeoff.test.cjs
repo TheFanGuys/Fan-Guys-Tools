@@ -108,7 +108,7 @@ test('seven Grade 8 flat washer sizes share one card and use specific counter re
 
 test('all six aisle images share the shelf format; exact product assets stay distinct',()=>{
  const source=fs.readFileSync(root+'/materials/index.html','utf8');
- const css=fs.readFileSync(root+'/review-style/supply-house-v2.css','utf8');
+ const css=fs.readFileSync(root+'/review-style/supply-house-v3.css','utf8');
  const sw=fs.readFileSync(root+'/sw.js','utf8');
  const bays=plain(js('aisles.map(a=>a.art)'));
  assert.equal(bays.length,6);
@@ -119,6 +119,8 @@ test('all six aisle images share the shelf format; exact product assets stay dis
  }
  assert(source.includes('src={"../review-style/field-art/bin-"+a.art+".webp"}'));
  assert(source.includes('src={realBreaker} alt="Eaton BAB3030H'));
+ assert(source.includes('../review-style/supply-house-v3.css'));
+ assert(sw.includes('./review-style/supply-house-v3.css'));
  assert.match(css,/\.bin-face>img\{[^}]*padding:0;[^}]*object-fit:cover/);
  assert.match(css,/\.bin-breakers \.bin-face>img,\.bin-bits \.bin-face>img\{transform:scale\(1\.42\)/);
  assert(!/\.bin-(?:breakers|bits) \.bin-face[^{}]*\{[^{}]*object-fit:contain/.test(css));
