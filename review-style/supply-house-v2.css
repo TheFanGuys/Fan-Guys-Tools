@@ -78,3 +78,18 @@ html[data-theme=light] .part-legacy{background:#fbe6c9;color:#643500}
 
 .size-lookup{font-size:14px;line-height:1.4}
 .bin-breakers .bin-face,.bin-bits .bin-face{background:#efefed}.bin-breakers .bin-face img,.bin-bits .bin-face img{object-fit:contain;padding:5px 3px;box-sizing:border-box}
+
+/* Cart quantity belongs on the shelf as well as in the cart. */
+.shop-card-cart,.card-cart-refurb{display:grid;gap:5px;min-width:0}
+.shop-card-cart{margin-top:auto}
+.card-cart-refurb small{color:var(--ws-muted);font-weight:700}
+.card-cart-control{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:stretch;border:1px solid var(--ws-line);border-radius:6px;background:var(--ws-raised);min-width:0}
+.card-cart-control button{min-height:44px;padding:0;border:0;background:transparent;color:var(--ws-text);cursor:pointer;font-size:20px;font-weight:800;line-height:1}
+.card-cart-control button:first-child{border-inline-end:1px solid var(--ws-line);border-radius:5px 0 0 5px}
+.card-cart-control .card-cart-plus{border-radius:0 5px 5px 0;background:#efb675;color:#24190c}
+.card-cart-control button:focus-visible{outline:2px solid var(--ws-accent);outline-offset:-3px}
+.card-cart-count{display:grid;align-content:center;justify-items:center;text-align:center;overflow-wrap:anywhere;padding:2px;color:var(--ws-text);font-size:13px;line-height:1.1;font-weight:750}
+.card-cart-count small{font-size:10px;font-weight:500;color:var(--ws-muted)}
+.shop-detail .shop-detail-actions{display:grid}
+.shop-detail .card-cart-refurb,.config-dialog>.card-cart-control{margin-bottom:8px}
+@media(max-width:350px){.shop-card .card-cart-control{grid-template-columns:38px minmax(0,1fr) 38px}}

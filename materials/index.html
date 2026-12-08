@@ -804,9 +804,20 @@
     function referenceText(item){
       return (item.references||[]).filter(r=>r.mpn).map(r=>r.maker+" "+r.mpn+(r.od?" (nominal OD "+r.od+" in.)":"")).join("; ");
     }
-    function ConfigDialog({config,search,onClose,onAdd}){
+    function CardCartControl({item, cartKey, quantities, onAdjust, addText="Add to job cart", label=item.name, secondary=false, inCartOnly=false}){
+      const qty=Number(quantities[cartKey])||0;
+      const action=delta=>onAdjust(cartKey,delta);
+      if(qty<=0)return inCartOnly?null:<button type="button" className={secondary?"shop-secondary":"shop-add"} aria-label={"Add "+label+" to cart"} onClick={()=>action(1)}>{addText}</button>;
+      return <div className="card-cart-control" role="group" aria-label={label+" cart quantity"}>
+        <button type="button" aria-label={"Remove one "+label+" from cart"} onClick={()=>action(-1)}>−</button>
+        <span className="card-cart-count" role="status">{qtyDisplay(item,qty).split(" · ")[0]}<small>in cart</small></span>
+        <button type="button" className="card-cart-plus" aria-label={"Add one "+label+" to cart"} onClick={()=>action(1)}>+</button>
+      </div>;
+    }
+    function ConfigDialog({config,search,onClose,onAdd,onAdjust,quantities}){
       const initial=config.options.find(o=>search?.trim()&&o.references?.some(r=>r.mpn&&r.mpn.toLowerCase()===search.trim().toLowerCase()));
-      const [prefs,setPrefs]=useState({...config.prefs,...initial?.attrs});
+      const alreadyAdded=config.options.find(o=>quantities[o.name]>0||quantities[refurbKey(o.name)]>0);
+      const [prefs,setPrefs]=useState({...config.prefs,...(initial||alreadyAdded)?.attrs});
       const [amount,setAmount]=useState(1);
       const dlg=React.useRef(null);
       useEffect(()=>{dlg.current?.showModal();},[]);
@@ -832,8 +843,12 @@
           <div><b>{option.name}</b>{option.note&&<p>{option.note}</p>}{photo&&(!exactPhoto||photo.photoExample)&&<p>Photo is a catalog example.</p>}<p>Quantity in {what}.{option.twoPole?"":" No brand required."}</p></div>
         </div>
         <div className="pickup-qty"><label>Quantity ({what})<input type="number" inputMode="numeric" min="1" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
-          <button className="shop-add" type="button" disabled={!n} onClick={()=>{onAdd(option.name,n);onClose();}}>Add {n?qtyDisplay(option,n):"to job cart"}</button>
-          {refurbOption&&<button type="button" className="shop-secondary" disabled={!n} onClick={()=>{onAdd(refurbKey(option.name),n);onClose();}}>Add refurbished</button>}</div>
+          <button className="shop-add" type="button" disabled={!n} onClick={()=>onAdd(option.name,n)}>Add {n?qtyDisplay(option,n):"to job cart"}</button>
+          {refurbOption&&<button type="button" className="shop-secondary" disabled={!n} onClick={()=>onAdd(refurbKey(option.name),n)}>Add refurbished</button>}</div>
+        <CardCartControl item={option} cartKey={option.name} quantities={quantities} onAdjust={onAdjust} inCartOnly/>
+        {refurbOption&&quantities[refurbKey(option.name)]>0&&<div className="card-cart-refurb"><small>Refurbished</small>
+          <CardCartControl item={option} label={option.name+" refurbished"} cartKey={refurbKey(option.name)} quantities={quantities} onAdjust={onAdjust} inCartOnly/>
+        </div>}
         {refs.length>0&&<details className="config-refs"><summary>{numberedRefs?"Counter reference part numbers ("+numberedRefs+")":"Catalog reference"}</summary>
           <ul className="retail-options">{refs.map((r,i)=><li key={r.mpn+":"+i}><div>
           <a href={r.url} target="_blank" rel="noopener noreferrer">{r.maker}{r.mpn?" · "+r.mpn:""}</a>
@@ -992,21 +1007,20 @@
     function ConfigCard({item,category,quantities,onDetail}){
       const options=item.config.options;
       const sample=options.flatMap(o=>o.references||[]).find(r=>r.image||window.FGMaterialPhotos?.[r.mpn]);
-      const picked=options.reduce((n,o)=>n+(quantities[o.name]>0?1:0),0);
+      const picked=options.reduce((n,o)=>n+(quantities[o.name]>0?1:0)+(quantities[refurbKey(o.name)]>0?1:0),0);
       return <article className="shop-card config-card">
         <button className="shop-art-button" aria-label={"Configure "+item.name} onClick={()=>onDetail({item,category})}><ProductArt item={sample||item} category={category}/></button>
         <div className="shop-card-copy"><small className="shop-card-tag">Shop by specification</small><h4>{item.name}</h4>
-        <div className="shop-card-spec">{item.config.prefs.subtitle||item.config.fields.map(x=>x[1]).join(" · ")}{picked?" · "+picked+" in cart":""}</div>
+        <div className="shop-card-spec">{item.config.prefs.subtitle||item.config.fields.map(x=>x[1]).join(" · ")}{picked?" · "+picked+" "+(picked===1?"option":"options")+" in cart":""}</div>
         <button className="shop-add" type="button" onClick={()=>onDetail({item,category})}>Choose options</button></div>
       </article>;
     }
-    function ShopCard({item,category,quantities,onAdd,onDetail}){
+    function ShopCard({item,category,quantities,onAdjust,onDetail}){
       const grouped=fittingFamilies.has(item.name);
       const versions=productOptions(item);
       const brands=[...new Set(versions.map(o=>o.maker))];
-      const ref=existingStockRefs[item.name]||item,key=catalogKey(item),qty=quantities[key]||0;
+      const ref=existingStockRefs[item.name]||item,key=catalogKey(item);
       const heading=item.countUnit?item.name:item.mpn?item.maker+" "+item.mpn:grouped?fittingTitle(item):item.name;
-      const unit=item.pack>1?"packs":item.emtFt?"10-ft sticks":item.byFt?"feet":item.stockUnit?(qty===1?item.stockUnit:item.stockUnit+(item.stockUnit.endsWith("box")?"es":"s")):"units";
       const hasOptions=Boolean(storeOptions[item.name]?.length);
       const label=grouped?(metalAisles.has(category)?"Fitting":"Stock item"):hasOptions?"Field quantity":item.refurbished?"Refurbished":item.legacy?"Legacy":!ref.mpn?"By specification":item.mpn?"Catalog part":"Catalog match";
       return <article className="shop-card">
@@ -1016,12 +1030,18 @@
           <h4>{heading}</h4>
           <div className="shop-card-spec">{grouped?brands.join(" · "):hasOptions?`${storeOptions[item.name].length} store option${storeOptions[item.name].length===1?"":"s"} · tap photo to compare`:ref.spec||unitHint(item)||"Pick the style or brand on the job label."}</div>
           {ref.mpn&&!item.mpn&&!hasOptions&&!grouped&&<span className="shop-card-spec">{ref.maker} · {ref.mpn}</span>}
-          {grouped?<button type="button" className="shop-add" onClick={()=>onDetail({item,category})}>See {versions.length} part number{versions.length===1?"":"s"}</button>:<button type="button" className="shop-add" aria-label={"Add "+(ref.mpn||item.name)+(item.refurbished?" refurbished":"")+" to cart"} onClick={()=>onAdd(key)}>{qty?`${qty} ${qty===1&&item.pack>1?"pack":unit} in cart · +`:item.pack>1?"Add 1 pack":hasOptions?"Add field quantity":"Add to job cart"}</button>}
-          {!item.refurbished&&category.startsWith("Breakers")&&<button type="button" className="shop-secondary" onClick={()=>onAdd(refurbKey(item.name))}>Add refurbished{quantities[refurbKey(item.name)]>0?" · "+quantities[refurbKey(item.name)]+" in cart":""}</button>}
+          <div className="shop-card-cart">
+          {grouped?<button type="button" className="shop-add" onClick={()=>onDetail({item,category})}>See {versions.length} part number{versions.length===1?"":"s"}</button>:
+            <CardCartControl item={item} cartKey={key} quantities={quantities} onAdjust={onAdjust} label={(ref.mpn||item.name)+(item.refurbished?" refurbished":"")} addText={item.pack>1?"Add 1 pack":hasOptions?"Add field quantity":"Add to job cart"}/>}
+          {!item.refurbished&&category.startsWith("Breakers")&&<div className="card-cart-refurb">
+            {quantities[refurbKey(item.name)]>0&&<small>Refurbished</small>}
+            <CardCartControl item={item} label={(ref.mpn||item.name)+" refurbished"} cartKey={refurbKey(item.name)} quantities={quantities} onAdjust={onAdjust} addText="Add refurbished" secondary/>
+          </div>}
+          </div>
         </div>
       </article>;
     }
-    function ShopDetail({item,category,onClose,onAdd,search}){
+    function ShopDetail({item,category,onClose,onAdjust,quantities,search}){
       const ref=existingStockRefs[item.name]||item;
       const supplier=refurbSource(item);
       const grouped=fittingFamilies.has(item.name);
@@ -1043,14 +1063,17 @@
             {grouped&&(o.image||window.FGMaterialPhotos?.[o.mpn])&&<img className="variant-photo" src={o.image||window.FGMaterialPhotos[o.mpn]} alt={o.maker+" "+o.mpn} loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}}/>}
             <div className="variant-copy"><a href={o.url} target="_blank" rel="noopener noreferrer">{o.maker} · {o.mpn}</a>
             <div>{o.spec}</div>
-            <button type="button" className="shop-secondary" aria-label={"Add "+o.mpn+" to cart"} onClick={()=>{onAdd(o.name);onClose();}}>{o.pack>1?"Add 1 pack":o.byFt?"Add 1 ft":"Add to job cart"}</button></div>
+            <CardCartControl item={o} label={o.mpn||o.name} cartKey={o.name} quantities={quantities} onAdjust={onAdjust} addText={o.pack>1?"Add 1 pack":o.byFt?"Add 1 ft":"Add to job cart"} secondary/></div>
           </li>)}</ul>
         </section>)}
         {item.refurbished&&<p>Use the exact nameplate and the supplier’s documentation for the refurbished unit. Catalog photos show the model, not the individual unit.</p>}
         {supplier&&<p><a href={supplier.url} target="_blank" rel="noopener noreferrer">View recertified listing at SuperBreakers</a> <small>· {supplier.sku}</small></p>}
         {ref.url&&!grouped&&<p><a href={ref.url} target="_blank" rel="noopener noreferrer">Supplier or manufacturer photos and specs ↗</a></p>}
-        <div className="shop-detail-actions">{hasFieldChoice&&<button className="shop-add" type="button" onClick={()=>{onAdd(catalogKey(item));onClose();}}>{item.pack>1?"Add 1 pack":grouped||options.length?"Add field quantity":"Add to job cart"}</button>}
-        {!item.refurbished&&category.startsWith("Breakers")&&<button className="shop-secondary" type="button" onClick={()=>{onAdd(refurbKey(item.name));onClose();}}>Add refurbished</button>}</div>
+        <div className="shop-detail-actions">{hasFieldChoice&&<CardCartControl item={item} cartKey={catalogKey(item)} quantities={quantities} onAdjust={onAdjust} addText={item.pack>1?"Add 1 pack":grouped||options.length?"Add field quantity":"Add to job cart"}/>}
+        {!item.refurbished&&category.startsWith("Breakers")&&<div className="card-cart-refurb">
+          {quantities[refurbKey(item.name)]>0&&<small>Refurbished</small>}
+          <CardCartControl item={item} label={item.name+" refurbished"} cartKey={refurbKey(item.name)} quantities={quantities} onAdjust={onAdjust} addText="Add refurbished" secondary/>
+        </div>}</div>
       </dialog>;
     }
 
@@ -1379,6 +1402,7 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
 
     // ── Main App ──────────────────────────────────────────────────────────────
     function nextMaterialQuantities(q,item,val){const next={...q,[item]:Math.max(0,Number(val)||0)};if(item==='Caddy Box Clip M24S'){const old=q['1/4" Nut']||0;if(old===0||old===(q[item]||0))next['1/4" Nut']=next[item];}return next;}
+    function adjustMaterialQuantity(q,item,delta){return nextMaterialQuantities(q,item,(Number(q[item])||0)+delta);}
     function surveyCartRows(cart,lines){
       return lines.filter(line=>Number.isSafeInteger(line.qty)&&line.qty>0).map(line=>{
         let row, alternatives=[];
@@ -1454,7 +1478,8 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
       const CLIP_NUT  = '1/4" Nut';
       const setQty=useCallback((item,val)=>setQuantities(q=>nextMaterialQuantities(q,item,val)),[]);
 
-      const addQty=useCallback((name,n=1)=>setQuantities(q=>nextMaterialQuantities(q,name,(q[name]||0)+Math.max(0,Math.floor(Number(n)||0)))),[]);
+      const adjustQty=useCallback((name,delta)=>setQuantities(q=>adjustMaterialQuantity(q,name,delta)),[]);
+      const addQty=useCallback((name,n=1)=>adjustQty(name,Math.max(0,Math.floor(Number(n)||0))),[adjustQty]);
       const addCustom    = ()=>setCustoms(c=>[...c,{id:Date.now(),name:"",qty:0}]);
       const removeCustom = id=>setCustoms(c=>c.filter(i=>i.id!==id));
       const updateCustom = (id,field,val)=>setCustoms(c=>c.map(i=>i.id===id?{...i,[field]:val}:i));
@@ -1547,7 +1572,7 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
               if (visible.length===0) return null;
               if(shopView==="list")return <CategorySection key={category} category={category} img={img} items={visible} quantities={quantities} onQtyChange={setQty} onDetail={setDetail}/>;
               return <section key={category} className="shop-shelf"><h3>{category}</h3><div className="shop-grid">
-                {visible.map(raw=>raw.config?<ConfigCard key={raw.name} item={raw} category={category} quantities={quantities} onDetail={setDetail}/>:<ShopCard key={norm(raw).name} item={norm(raw)} category={category} quantities={quantities} onAdd={addQty} onDetail={setDetail}/>)}
+                {visible.map(raw=>raw.config?<ConfigCard key={raw.name} item={raw} category={category} quantities={quantities} onDetail={setDetail}/>:<ShopCard key={norm(raw).name} item={norm(raw)} category={category} quantities={quantities} onAdjust={adjustQty} onDetail={setDetail}/>)}
               </div></section>;
             })}
 
@@ -1580,7 +1605,7 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
             </div>
           </div>
 
-          {detail && (detail.item.config?<ConfigDialog config={detail.item.config} search={search} onClose={()=>setDetail(null)} onAdd={addQty}/>:<ShopDetail {...detail} search={search} onClose={()=>setDetail(null)} onAdd={addQty}/>)}
+          {detail && (detail.item.config?<ConfigDialog config={detail.item.config} search={search} onClose={()=>setDetail(null)} onAdd={addQty} quantities={quantities} onAdjust={adjustQty}/>:<ShopDetail {...detail} search={search} onClose={()=>setDetail(null)} quantities={quantities} onAdjust={adjustQty}/>)}
           {modal==="preview" && <PreviewModal {...shared} setQty={setQty} removeCustom={removeCustom} updateCustom={updateCustom} onClose={()=>setModal(null)} onExport={()=>setModal("export")}/>}
           {modal==="export"  && <ExportSheet  {...shared} onClose={()=>setModal(null)}/>}
         </div>
