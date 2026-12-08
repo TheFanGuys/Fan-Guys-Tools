@@ -119,5 +119,7 @@ test('all six aisle images share the shelf format; exact product assets stay dis
  }
  assert(source.includes('src={"../review-style/field-art/bin-"+a.art+".webp"}'));
  assert(source.includes('src={realBreaker} alt="Eaton BAB3030H'));
- assert(!/\.bin-(?:breakers|bits) .bin-face/.test(css));
+ assert.match(css,/\.bin-face>img\{[^}]*padding:0;[^}]*object-fit:cover/);
+ assert.match(css,/\.bin-breakers \.bin-face>img,\.bin-bits \.bin-face>img\{transform:scale\(1\.42\)/);
+ assert(!/\.bin-(?:breakers|bits) \.bin-face[^{}]*\{[^{}]*object-fit:contain/.test(css));
 });
