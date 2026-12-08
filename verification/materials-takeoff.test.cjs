@@ -105,3 +105,19 @@ test('seven Grade 8 flat washer sizes share one card and use specific counter re
  assert(fs.statSync(root+'/'+picture).size>100);
  assert(fs.readFileSync(root+'/sw.js','utf8').includes('./'+picture));
 });
+
+test('all six aisle images share the shelf format; exact product assets stay distinct',()=>{
+ const source=fs.readFileSync(root+'/materials/index.html','utf8');
+ const css=fs.readFileSync(root+'/review-style/supply-house-v2.css','utf8');
+ const sw=fs.readFileSync(root+'/sw.js','utf8');
+ const bays=plain(js('aisles.map(a=>a.art)'));
+ assert.equal(bays.length,6);
+ for(const key of bays){
+  const asset='review-style/field-art/bin-'+key+'.webp';
+  assert(fs.statSync(root+'/'+asset).size>100);
+  assert(sw.includes('./'+asset));
+ }
+ assert(source.includes('src={"../review-style/field-art/bin-"+a.art+".webp"}'));
+ assert(source.includes('src={realBreaker} alt="Eaton BAB3030H'));
+ assert(!/\.bin-(?:breakers|bits) .bin-face/.test(css));
+});

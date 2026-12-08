@@ -998,7 +998,7 @@
           {[...aisles].sort((a,b)=>a.sign.localeCompare(b.sign)).map(a=>{
             const qty=MATERIALS.filter(c=>a.groups.includes(c.category)).flatMap(c=>c.items).filter(i=>(quantities[norm(i).name]||0)>0).length;
             return <button type="button" key={a.id} className={"bin bin-"+a.art} aria-pressed={aisle===a.id} onClick={()=>onAisle(aisle===a.id?"":a.id)}>
-              <span className="bin-face"><img alt="" src={a.art==="breakers"?realBreaker:a.art==="bits"?bitsBay:"../review-style/field-art/bin-"+a.art+".webp"}/><span className="bin-tag">BAY {a.sign}</span>{qty>0&&<span className="bin-qty">{qty}</span>}</span>
+              <span className="bin-face"><img alt="" src={"../review-style/field-art/bin-"+a.art+".webp"}/><span className="bin-tag">BAY {a.sign}</span>{qty>0&&<span className="bin-qty">{qty}</span>}</span>
               <span className="bin-label"><b>{a.name}</b><small>{a.detail}</small></span>
             </button>;
           })}
