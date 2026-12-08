@@ -591,16 +591,15 @@
   .hw-info { background: rgba(37,99,168,0.08); border-color: rgba(37,99,168,0.3); color: var(--primary-light); }
 </style>
 <link rel="stylesheet" href="../shared/workspace.css">
-
-<script src="../shared/workspace.js" defer></script>
-<link rel="stylesheet" href="../shared/rebrand.css"></head>
-<body>
+<script src="../shared/workspace.js" defer></script><link rel="stylesheet" href="../shared/job-handoff.css"><script src="../shared/job-handoff.js" data-tool="survey" defer></script>
+<link rel="stylesheet" href="../review-style/field-tools.css"><link rel="stylesheet" href="../review-style/field-pass.css"></head>
+<body data-fg-preview="survey">
 
 <header class="app-header">
   <img src="../shared/mark.png" alt="Fan Guys" style="width:40px;height:40px;border-radius:10px;flex:none">
-  <h1>Fan Guys &nbsp;<span>Site Survey</span></h1>
+  <h1>Site survey</h1>
   <div class="header-right">
-    <button class="btn-icon no-print" onclick="startNewSurvey()" title="Start a new survey">＋</button>
+    <button class="btn-icon no-print" onclick="startNewSurvey()" title="Start a survey for a new project" aria-label="Start a survey for a new project">＋</button>
     <button class="btn-icon" onclick="toggleDark()" title="Toggle dark mode">🌙</button>
     <button class="btn-icon no-print" onclick="printProposal()" title="Print / Export">🖨</button>
   </div>
@@ -610,22 +609,22 @@
   <!-- Sidebar Nav (desktop) -->
   <nav class="sidebar">
     <div class="nav-item active" onclick="showPage('job')" data-page="job">
-      <span class="nav-icon">🏢</span> Job & Site Info
+      <span class="nav-icon"><img class="fg-icon" src="../review-style/field-art/survey-site.svg" alt="" aria-hidden="true"></span> Job & Site Info
     </div>
     <div class="nav-item" onclick="showPage('fans')" data-page="fans">
-      <span class="nav-icon">🌀</span> Fan Layout & Specs
+      <span class="nav-icon"><img class="fg-icon" src="../review-style/field-art/survey-fan.svg" alt="" aria-hidden="true"></span> Fan Layout & Specs
     </div>
     <div class="nav-item" onclick="showPage('aerial')" data-page="aerial">
-      <span class="nav-icon">🏗️</span> Aerial Equipment
+      <span class="nav-icon"><img class="fg-icon" src="../review-style/field-art/survey-lift.svg" alt="" aria-hidden="true"></span> Aerial Equipment
     </div>
     <div class="nav-item" onclick="showPage('photos')" data-page="photos">
-      <span class="nav-icon">📷</span> Photo Checklist
+      <span class="nav-icon"><img class="fg-icon" src="../review-style/field-art/survey-photo.svg" alt="" aria-hidden="true"></span> Photo Checklist
     </div>
     <div class="nav-item" onclick="showPage('code')" data-page="code">
-      <span class="nav-icon">📋</span> Code & Clearance
+      <span class="nav-icon"><img class="fg-icon" src="../review-style/field-art/survey-clearance.svg" alt="" aria-hidden="true"></span> Code & Clearance
     </div>
     <div class="nav-item" onclick="showPage('summary')" data-page="summary">
-      <span class="nav-icon">📊</span> Live Summary
+      <span class="nav-icon"><img class="fg-icon" src="../review-style/field-art/survey-summary.svg" alt="" aria-hidden="true"></span> Live Summary
     </div>
   </nav>
 
@@ -634,8 +633,8 @@
     <!-- ═══════════════════════════════════════════ PAGE 1: JOB INFO -->
     <div class="page active" id="page-job">
       <div class="page-header">
-        <h2>🏢 Job &amp; Site Information</h2>
-        <p>Enter project details, address, and site access requirements.</p>
+        <h2><img class="fg-icon" src="../review-style/field-art/survey-site.svg" alt="" aria-hidden="true"> Job &amp; Site Information</h2>
+        <p>Record who’s on site and what the crew needs to know.</p><p id="currentJobSurvey" hidden>Job name and address come from the current job. <a href="../#edit-job">Edit job details</a></p>
       </div>
       <div class="card">
         <div class="card-title">📁 Project Details</div>
@@ -709,7 +708,7 @@
     <!-- ═══════════════════════════════════════════ PAGE 2: FANS -->
     <div class="page" id="page-fans">
       <div class="page-header">
-        <h2>🌀 Fan Layout &amp; Specs</h2>
+        <h2><img class="fg-icon" src="../review-style/field-art/survey-fan.svg" alt="" aria-hidden="true"> Fan Layout &amp; Specs</h2>
         <p>Add one card per fan. All fields are editable and removable.</p>
       </div>
       <div class="flex-row" style="margin-bottom:16px">
@@ -726,7 +725,7 @@
     <!-- ═══════════════════════════════════════════ PAGE 3: AERIAL EQUIPMENT -->
     <div class="page" id="page-aerial">
       <div class="page-header">
-        <h2>🏗️ Aerial Equipment</h2>
+        <h2><img class="fg-icon" src="../review-style/field-art/survey-lift.svg" alt="" aria-hidden="true"> Aerial Equipment</h2>
         <p>Site access, lift selection based on ceiling height, and additional equipment needed.</p>
       </div>
 
@@ -874,7 +873,7 @@
     <!-- ═══════════════════════════════════════════ PAGE 4: PHOTO CHECKLIST -->
     <div class="page" id="page-photos">
       <div class="page-header">
-        <h2>📷 Photo Checklist</h2>
+        <h2><img class="fg-icon" src="../review-style/field-art/survey-photo.svg" alt="" aria-hidden="true"> Photo Checklist</h2>
         <p>Check off photos as you take them on-site. Don't leave without capturing everything.</p>
       </div>
 
@@ -1105,7 +1104,7 @@
     <!-- ═══════════════════════════════════════════ PAGE 5: CODE -->
     <div class="page" id="page-code">
       <div class="page-header">
-        <h2>📋 Code &amp; Clearance Reference</h2>
+        <h2><img class="fg-icon" src="../review-style/field-art/survey-clearance.svg" alt="" aria-hidden="true"> Code &amp; Clearance Reference</h2>
         <p>NFPA 13 / NFSA guidance for HVLS fan installations.</p>
       </div>
 
@@ -1185,7 +1184,7 @@
       </div>
 
       <div class="page-header">
-        <h2>📊 Live Survey Summary</h2>
+        <h2><img class="fg-icon" src="../review-style/field-art/survey-summary.svg" alt="" aria-hidden="true"> Live Survey Summary</h2>
         <p>Real-time overview — updates as you fill out fan details.</p>
       </div>
 
@@ -1257,22 +1256,22 @@
 <div class="mobile-tabs">
   <div class="mobile-tabs-inner">
     <div class="mob-tab active" onclick="showPage('job')" data-page="job">
-      <span class="ti">🏢</span><span>Job Info</span>
+      <span class="ti"><img class="fg-icon" src="../review-style/field-art/survey-site.svg" alt="" aria-hidden="true"></span><span>Job Info</span>
     </div>
     <div class="mob-tab" onclick="showPage('fans')" data-page="fans">
-      <span class="ti">🌀</span><span>Fans</span>
+      <span class="ti"><img class="fg-icon" src="../review-style/field-art/survey-fan.svg" alt="" aria-hidden="true"></span><span>Fans</span>
     </div>
     <div class="mob-tab" onclick="showPage('aerial')" data-page="aerial">
-      <span class="ti">🏗️</span><span>Aerial</span>
+      <span class="ti"><img class="fg-icon" src="../review-style/field-art/survey-lift.svg" alt="" aria-hidden="true"></span><span>Aerial</span>
     </div>
     <div class="mob-tab" onclick="showPage('photos')" data-page="photos">
-      <span class="ti">📷</span><span>Photos</span>
+      <span class="ti"><img class="fg-icon" src="../review-style/field-art/survey-photo.svg" alt="" aria-hidden="true"></span><span>Photos</span>
     </div>
     <div class="mob-tab" onclick="showPage('code')" data-page="code">
-      <span class="ti">📋</span><span>Codes</span>
+      <span class="ti"><img class="fg-icon" src="../review-style/field-art/survey-clearance.svg" alt="" aria-hidden="true"></span><span>Codes</span>
     </div>
     <div class="mob-tab" onclick="showPage('summary')" data-page="summary">
-      <span class="ti">📊</span><span>Summary</span>
+      <span class="ti"><img class="fg-icon" src="../review-style/field-art/survey-summary.svg" alt="" aria-hidden="true"></span><span>Summary</span>
     </div>
   </div>
 </div>
@@ -2819,7 +2818,7 @@ document.addEventListener('DOMContentLoaded', function() {
     fields().forEach(function(el) {
       if (el.type === 'file' || el.type === 'button' || el.type === 'submit') return;
       if (el.type === 'radio') { if (el.checked && el.name) radios[el.name] = el.value; return; }
-      var v = (el.type === 'checkbox') ? el.checked : el.value;
+      var v = (el.type === 'checkbox') ? el.checked : (el.dataset?.jobOriginal ?? el.value);
       if (el.id) vals[el.id] = v; else noId.push(v);
     });
     var nav = {};
@@ -2878,10 +2877,8 @@ document.addEventListener('DOMContentLoaded', function() {
     setTimeout(function() { window.scrollTo(0, 0); }, 120);
   }
   window.startNewSurvey = function() {
-    if (!confirm('Start a new survey? This clears everything on this phone.')) return;
-    try { FGTStore.removeItem(KEY); } catch (e) {}
-    restoring = true;
-    location.reload();
+    writeNow();
+    location.assign('../#survey-new-job');
   };
   document.addEventListener('DOMContentLoaded', function() {
     try { restore(); } catch (e) { restoring = false; console.warn('autosave restore failed', e); }
@@ -2893,5 +2890,5 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 })();
 </script>
-</body>
+<script src="../review-style/field-pass.js" defer></script></body>
 </html>

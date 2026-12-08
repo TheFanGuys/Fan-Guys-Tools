@@ -7,7 +7,7 @@
 <script src="../shared/pdf-delivery.js"></script>
 <script src="../shared/fgt.js" data-tool="materials"></script>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, " />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <title>Fan Guys Materials</title>
@@ -23,12 +23,12 @@
     .cat-img-wrap { width: 42px; height: 42px; border-radius: 10px; background: #f1f5f9; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; }
   </style>
 <link rel="stylesheet" href="../shared/workspace.css">
-
-<link rel="stylesheet" href="../shared/materials.css">
-<script src="../shared/workspace.js" defer></script>
-<link rel="stylesheet" href="../shared/rebrand.css"></head>
-<body>
-  <div id="root"></div>
+<script src="../shared/workspace.js" defer></script><link rel="stylesheet" href="../shared/job-handoff.css"><script src="../shared/job-handoff.js" data-tool="materials" defer></script>
+<link rel="stylesheet" href="../review-style/field-tools.css"><link rel="stylesheet" href="../review-style/field-pass.css"><link rel="stylesheet" href="../review-style/supply-house-v2.css">
+<script src="../shared/material-photos.js"></script>
+</head>
+<body data-fg-preview="materials">
+  <div id="job-handoff-anchor"></div><div id="root"></div>
   <script src="../shared/vendor/react.min.js"></script>
   <script src="../shared/vendor/react-dom.min.js"></script>
   <script src="../shared/vendor/babel.min.js"></script>
@@ -48,7 +48,124 @@
     // To add an item:    add a string or object to any items: [ ] array
     // To add a category: copy a { category, img, items } block and paste it
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    const part=(maker,mpn,spec,url)=>({name:[maker,mpn,spec].filter(Boolean).join(" · "),maker,mpn,spec,url});
+    const SQUARE_D="https://www.se.com/us/en/product/";
+    const SIEMENS="https://support.industry.siemens.com/cs/attachments/109792549/Siemens-Molded-Case-Circuit-Breakers-GenApp-Catalog-BQD_CQD_Product_Guide.pdf#page=2";
+    const EATON="https://www.eaton.com/us/en-us/skuPage.";
+    const FASTENAL="https://www.fastenal.com/product/details/";
+    const ABB="https://empower.abb.com/ecatalog/ec/EN_NA/p/";
+    const GE_TEY="https://library.e.abb.com/public/c20d7a150fbd4b4ba3e49f86f8951576/Section%206%20-%20Molded%20case%20circuit%20breakers.pdf?x-sign=nEeNckJ3QPXm9glfIeUWqIWmd7hpbfOo%2FONAYpcAqvMDykF3%2BEnu2WG8xiXcv%2F9v#page=64";
+    const GE_TED="https://cdn-documents.yodify.com/documents/General-Electric-Company/Spectra-Series-Power-Panelboards/XopGV/f211a777-5e17-4747-8199-d33882023089/DET-893.pdf#page=8";
+    const EHB_NOTE="https://www.se.com/us/en/faqs/FA121261/";
+    const shopBolt=(frac,decimal,sku)=>({
+      ...part("Fastenal",sku,`1/2"-13 × ${frac}" SAE Grade 8 hex cap screw, yellow zinc`,FASTENAL+sku),
+      aliases:[`1/2-13 x ${decimal}`,`1/2" ${decimal}"`,`1/2 grade 8 ${decimal}`,`1/2 grade 8 ${frac}`]
+    });
+    const legacy=(maker,mpn,spec,url,aliases=[])=>({...part(maker,mpn,spec,url),aliases,legacy:true});
+    const ARL="https://www.aifittings.com/catalog/cord-grips/low-profile-strain-relief-non-metallic-cord-connectors/";
+    const SW="https://www.southwire.com/wire-cable/building-wire/thhn-thwn-2-copper-silicone-free/p/";
+    const existingStockRefs={
+      '4 Sq Box Covers':{maker:"ABB Steel City",mpn:"52C1",spec:'4 in. square flat blank steel cover',url:ABB+"52C1"},
+      '4 Sq Boxes Deep':{maker:"ABB Steel City",mpn:"52171-1234RD",spec:'4 in. square × 2-1/8 in. deep, 30.3 cu in., red galvanized steel with 1/2 and 3/4 in. knockouts',url:ABB+"52171-1234RD"},
+      "#12 THHN 500' Stranded Black":{maker:"Southwire",mpn:"22964101",spec:"12 AWG stranded copper THHN/THWN, black, 500 ft",url:SW+"22964101"},
+      "#10 THHN 500' Stranded Black":{maker:"Southwire",mpn:"22973257",spec:"10 AWG stranded copper THHN/THWN, black, 500 ft",url:SW+"22973257"},
+      'Arlington LPCG507 — 1/2" NPT (385–0.600")':{maker:"Arlington",mpn:"LPCG507",spec:'1/2 in. NPT low-profile nonmetallic cord grip',url:ARL+"LPCG507"},
+      'Arlington LPCG757 — 3/4" NPT (385–0.750")':{maker:"Arlington",mpn:"LPCG757",spec:'3/4 in. NPT low-profile nonmetallic cord grip',url:ARL+"LPCG757"},
+      '3/4" Connectors':{maker:"Bridgeport",mpn:"231",spec:'3/4 in. EMT set-screw connector',url:"https://media.cityelectricsupply.com/media/bridgeport/231/documents/bridgepor_brochure_71333.pdf#page=1"},
+      '1/2" hardened washer (SAE)':{mpn:'1133817',spec:'1/2" × 1.062" OD through-hardened SAE flat washer, yellow zinc',url:FASTENAL+"1133817"},
+      '1/2" Couplings':{maker:"Eaton Crouse-Hinds",mpn:"460",spec:'1/2 in. EMT set-screw coupling, zinc-plated steel',url:EATON+"460.html"},
+      '1/2" Flex to EMT Connectors':{maker:"ABB Steel City",mpn:"TX211",spec:'1/2 in. EMT to 1/2 in. flex set-screw coupling, die-cast zinc',url:ABB+"TX211"},
+      'Caddy Clips 812M24 SM':{maker:"nVent CADDY",mpn:'812M24SM',spec:'Conduit-to-beam clip; check approved conduit and flange ranges in the spec sheet',url:'https://www.nvent.com/en-us/caddy/products/efs812m24sm/pdf'}
+    };
+    Object.assign(existingStockRefs,window.FGStockSources||{});
+    const matchStock=(item,query)=>{
+      const i=norm(item),ref=existingStockRefs[i.name]||i;
+      const normalize=s=>s.toLowerCase().replace(/×/g,"x").replace(/[“”″]/g,'"').replace(/½/g,"1/2").replace(/¼/g,"1/4").replace(/¾/g,"3/4").replace(/⅜/g,"3/8").replace(/ /g," ");
+      const searchable=normalize([i.name,ref.mpn,ref.maker,ref.spec,...(i.aliases||[])].filter(Boolean).join(" "));
+      const compact=s=>s.toLowerCase().replace(/[^a-z0-9]/g,"");
+      const q=normalize(query.trim()).replace(/\b(refurbished|refurb|reconditioned)\b/g,"").trim();
+      if(/\b(refurbished|refurb|reconditioned)\b/i.test(query)&&!i.refurbished)return false;
+      return searchable.includes(q)||(i.twoPole&&q.split(/\s+/).every(word=>searchable.includes(word)))||Boolean(ref.mpn&&compact(q)&&compact(ref.mpn).includes(compact(q)));
+    };
+    const TWO_POLE="Breakers · 2-pole · 240 V single-phase";
     const MATERIALS = [
+      {category:TWO_POLE,items:[]},
+      {
+        category:"Breakers · 3-pole · 240 V class",
+        items:[
+          part("GE / ABB","THQB32020","THQB bolt-on, 20 A, 240 VAC, 10 kAIC",ABB+"THQB32020"),
+          part("GE / ABB","THQB32030","THQB bolt-on, 30 A, 240 VAC, 10 kAIC",ABB+"THQB32030"),
+          part("Square D","QOU320","QOU unit mount, 20 A, 240 VAC, 10 kA",SQUARE_D+"QOU320/"),
+          part("Square D","QOU330","QOU unit mount, 30 A, 240 VAC, 10 kA",SQUARE_D+"QOU330/"),
+          part("Square D","QOB320","QOB bolt-on, 20 A, 240 VAC, 10 kA",SQUARE_D+"QOB320/"),
+          part("Square D","QOB330","QOB bolt-on, 30 A, 240 VAC, 10 kA",SQUARE_D+"QOB330/"),
+          part("Eaton","BAB3020H","BAB bolt-on, 20 A, 240 V, 10 kAIC",EATON+"BAB3020H.html"),
+          part("Eaton","BAB3030H","BAB bolt-on, 30 A, 240 V, 10 kAIC",EATON+"BAB3030H.html")
+        ]
+      },
+      {
+        category:"Breakers · 3-pole · 480Y/277 V class",
+        items:[
+          part("GE / ABB","TEY320","TEY bolt-on, 20 A, 480Y/277 VAC, 14 kAIC",GE_TEY),
+          part("GE / ABB","TEY330","TEY bolt-on, 30 A, 480Y/277 VAC, 14 kAIC",GE_TEY),
+          part("Square D","EGB34020","EGB bolt-on, 20 A, 480Y/277 VAC",SQUARE_D+"EGB34020/"),
+          part("Square D","EGB34030","EGB bolt-on, 30 A, 480Y/277 VAC",SQUARE_D+"EGB34030/"),
+          part("Square D","EDB34020","EDB bolt-on, 20 A, 480Y/277 VAC",SQUARE_D+"EDB34020/"),
+          part("Square D","EDB34030","EDB bolt-on, 30 A, 480Y/277 VAC",SQUARE_D+"EDB34030/"),
+          part("Siemens","BQD320","BQD bolt-on, 20 A, 480Y/277 VAC",SIEMENS),
+          part("Siemens","BQD330","BQD bolt-on, 30 A, 480Y/277 VAC",SIEMENS)
+        ]
+      },
+      {
+        category:"Breakers · 3-pole · Eaton molded case",
+        items:[
+          part("Eaton","GHB3020","Series C G-frame, GHB, 20 A, 480Y/277 VAC",EATON+"GHB3020.html"),
+          part("Eaton","GHB3030","Series C G-frame, GHB, 30 A, 480Y/277 VAC",EATON+"GHB3030.html"),
+          part("Eaton","EHD3020","Series C F-frame, EHD, 20 A, 14 kAIC at 480 VAC",EATON+"EHD3020.html"),
+          part("Eaton","EHD3030","Series C F-frame, EHD, 30 A, 14 kAIC at 480 VAC",EATON+"EHD3030.html")
+        ]
+      },
+      {
+        category:"Breakers · Legacy / nameplate check",
+        items:[
+          legacy("GE / ABB","TED134020","TED 20 A, 3-pole, 480 VAC. Match suffix and mounting to the label.",GE_TED,["TED34020"]),
+          legacy("GE / ABB","TED134030","TED 30 A, 3-pole, 480 VAC. Match suffix and mounting to the label.",GE_TED,["TED34030"]),
+          legacy("Square D","EHB34020","Legacy NEHB; Schneider does not list a drop-in replacement.",EHB_NOTE),
+          legacy("Square D","EHB34030","Legacy NEHB; Schneider does not list a drop-in replacement.",EHB_NOTE),
+          legacy("Westinghouse","HFA3020","Legacy HFA. Confirm exact nameplate and mounting; no swap verified.",null,["Cutler Hammer Eaton HFA3020"]),
+          legacy("Westinghouse","HFA3030","Legacy HFA. Confirm exact nameplate and mounting; no swap verified.",null,["Cutler Hammer Eaton HFA3030"])
+        ]
+      },
+      {
+        category:"Breakers · Same-family variants",
+        items:[
+          part("GE / ABB","THHQB32020","THHQB, 20 A, 3-pole, 240 VAC, 22 kAIC. Check the panel listing.",ABB+"THHQB32020"),
+          part("GE / ABB","THHQB32030","THHQB, 30 A, 3-pole, 240 VAC, 22 kAIC. Check the panel listing.",ABB+"THHQB32030"),
+          part("GE / ABB","TEYF320","TEYF, 20 A, 3-pole, 480Y/277 VAC, 18 kAIC. Check the panel listing.",GE_TEY),
+          part("GE / ABB","TEYF330","TEYF, 30 A, 3-pole, 480Y/277 VAC, 18 kAIC. Check the panel listing.",GE_TEY)
+        ]
+      },
+      {
+        category:"Grade 8 Hardware",
+        items:[
+          part("Fastenal","0115109",'3/8"-16 × 1-1/2" SAE Grade 8 hex cap screw, yellow zinc',FASTENAL+"0115109"),
+          part("Fastenal","1136406",'3/8"-16 SAE Grade 8 finished hex nut, yellow zinc',FASTENAL+"1136406"),
+          '1/4"-20 × 1" Grade 8 hex cap screw',
+          '3/8"-16 × 2" Grade 8 hex cap screw',
+          '1/2"-13 × 2" Grade 8 hex cap screw',
+          shopBolt("3","3","0115215"),
+          shopBolt("3-1/4","3.25","0115216"),
+          shopBolt("3-1/2","3.5","0115217"),
+          shopBolt("3-3/4","3.75","0115218"),
+          shopBolt("4","4","0115219"),
+          shopBolt("5","5","0115223"),
+          shopBolt("6","6","0115225"),
+          {...part("Grainger","22TH45",'1/2"-13 × 7" SAE Grade 8 hex cap screw, yellow zinc',"https://www.grainger.com/product/Hex-Head-Cap-Screw-Steel-22TH45"),aliases:["U04104.050.0700","1/2-13 x 7","1/2 grade 8 7"]},
+          '3/8" hardened washer (SAE)',
+          '1/2" hardened washer (SAE)',
+          {...part("Fastenal","37559",'1/2"-13 Grade 8 nylon-insert locknut (Nylock), plain finish',FASTENAL+"37559"),aliases:["1/2 grade 8 nylock","nyloc","nylock nuts"]}
+        ]
+      },
       {
         category: "EMT Conduit",
         img: "https://upload.wikimedia.org/wikipedia/commons/thumb/7/78/EMT_tubing_conduit_after_deburring_J._Morris_CC_BY-SA-3.0.jpg/120px-EMT_tubing_conduit_after_deburring_J._Morris_CC_BY-SA-3.0.jpg",
@@ -92,6 +209,10 @@
           '1/2" Flex Connectors Straight',
           '1/2" Flex Connectors 90°',
           '1/2" Flex to EMT Connectors',
+          { name: '3/4" Metal Flex (Greenfield)', byFt: true },
+          '3/4" Flex Connectors Straight',
+          '3/4" Flex Connectors 90°',
+          '3/4" Flex to EMT Connectors',
         ],
       },
       {
@@ -190,6 +311,7 @@
         img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Array_of_twist-on_wire_connectors_aka_wire_nuts_in_different_sizes.jpg/120px-Array_of_twist-on_wire_connectors_aka_wire_nuts_in_different_sizes.jpg",
         items: ['Orange Wire Nuts', 'Yellow Wire Nuts', 'Tan Wire Nuts', 'Red Wire Nuts', 'Blue Wire Nuts'],
       },
+      {category:"Bits & Blades",items:[]},
       {
         category: "Terminals & Tape",
         img: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/84/Electrical_tape.jpg/120px-Electrical_tape.jpg",
@@ -203,6 +325,558 @@
     ];
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     // END MATERIALS DATA
+    const exactStock={};
+    for(const group of MATERIALS){
+      const options=group.items.map(norm).map(i=>{
+        const ref=existingStockRefs[i.name];
+        if(!ref?.maker||!ref?.mpn||ref.keepKey)return null;
+        const choice={...i,...part(ref.maker,ref.mpn,ref.compatSpec||ref.spec,ref.url),spec:ref.spec,catalogChoice:true,image:ref.image};
+        exactStock[i.name]=choice.name;return choice;
+      }).filter(Boolean);
+      group.items.push(...options);
+    }
+    const storeOptions=Object.create(null);
+    for(const record of window.FGRetailOptions||[]){
+      const group=MATERIALS.find(g=>g.category===record.category);
+      if(!group||(record.generic && !group.items.map(norm).some(i=>i.name===record.generic)))continue;
+      const spec=record.spec+(record.pack>1?" · "+record.pack+" per pack":"");
+      const isCut=record.spec.endsWith("by the foot");
+      const option={...part(record.maker,record.mpn,spec,record.url),image:record.image,retail:true,pack:record.pack,byFt:isCut,emtFt:record.emtFt,stockFt:record.stockFt,stockUnit:record.stockUnit,aliases:record.generic?[record.generic]:[]};
+      if(group.items.map(norm).some(i=>i.name===option.name))continue;
+      group.items.push(option);
+      if(record.generic)(storeOptions[record.generic]??=[]).push(option);
+    }
+    const catalogKey=item=>storeOptions[item.name]?.length?item.name:exactStock[item.name]||item.name;
+    // The shelf can group named variants without changing any stored cart or Survey keys.
+    const fittingCategories=new Set(["Couplings & Connectors","Straps & Hangers","Flex & Fittings","Caddy Hardware"]);
+    const fittingFamilies=new Map(), groupedFittingKeys=new Set();
+    for(const group of MATERIALS.filter(g=>fittingCategories.has(g.category))){
+      const rows=group.items.map(norm);
+      for(const item of rows.filter(i=>!i.mpn && !(i.byFt || i.emtFt))){
+        const options=[...(storeOptions[item.name]||[])];
+        const exact=rows.find(r=>r.name===exactStock[item.name]);
+        if(exact && !options.some(o=>o.maker===exact.maker && o.mpn===exact.mpn)) options.push(exact);
+        if(!options.length)continue;
+        fittingFamilies.set(item.name,options);
+        for(const o of options)groupedFittingKeys.add(o.name);
+        if(exact)groupedFittingKeys.add(exact.name);
+      }
+    }
+    const productOptions=item=>fittingFamilies.get(item.name)||storeOptions[item.name]||[];
+    function fittingTitle(item){
+      return item.name.replace(/^([13]\/[^"]+") Couplings$/, "$1 EMT Coupling")
+        .replace(/^([13]\/[^"]+") Connectors$/, "$1 EMT Connector")
+        .replace("Conduit Hanger Minerlac","Conduit Hanger")
+        .replace("Flex Connectors Straight","Straight FMC Connector")
+        .replace("Flex Connectors 90°","90° FMC Connector")
+        .replace("Flex to EMT Connectors","EMT-to-FMC Coupling");
+    }
+    function fittingStyle(o){
+      if(/set-screw to.*squeeze/i.test(o.spec))return "EMT set-screw / FMC squeeze";
+      if(/compression to.*screw-in/i.test(o.spec))return "EMT compression / FMC screw-in";
+      if(/TX211/.test(o.mpn))return "Set-screw transition";
+      if(/squeeze/i.test(o.spec))return "Squeeze";
+      if(/screw-in/i.test(o.spec))return "Screw-in · insulated throat";
+      if(/compression/i.test(o.spec))return "Compression";
+      if(/set-screw/i.test(o.spec))return "Set-screw";
+      return "";
+    }
+    const configured=new Map();
+    const metalAisles=new Set(["Couplings & Connectors","Straps & Hangers","Flex & Fittings","Caddy Hardware"]);
+    const dims={
+      bolts:[["type","Head type"],["dia","Diameter"],["thread","Thread"],["length","Length"]],
+      rod:[["dia","Diameter"],["length","Stock length"]],
+      nuts:[["dia","Diameter"],["thread","Thread"]],
+      fitting:[["type","Fitting style"]]
+    };
+    const nutSource=(sku,thread)=>({maker:"Bolts & Nuts",mpn:sku,url:"https://boltsandnuts.com/products/1-2-"+thread+"-grade-8-hex-nylon-insert-lock-nuts-zinc-yellow",spec:"Yellow zinc"});
+    const lists=(category)=>MATERIALS.find(g=>g.category===category).items.map(norm);
+    function defineConfig(category,title,fields,entries,prefs={}){
+      const group=MATERIALS.find(g=>g.category===category);
+      const options=entries.map(e=>({...e,configRow:true}));
+      for(const o of options){
+        const at=group.items.findIndex(i=>norm(i).name===o.name);
+        if(at<0)group.items.push(o);
+        else group.items[at]={...norm(group.items[at]),...o};
+      }
+      configured.set(title,{title,category,fields,options,prefs});
+      for(const e of options){
+        groupedFittingKeys.add(e.name);
+        for(const r of e.references||[]) if(r.name)groupedFittingKeys.add(r.name);
+      }
+    }
+    function installSupplyConfigurations(){
+      const grade="Grade 8 Hardware",strut="Strut & Strut Hardware";
+      const half='1/2"',coarse='13 TPI · Coarse (UNC)',fine='20 TPI · Fine (UNF)';
+      const bolts=new Map();
+      const addBolt=(title,ref)=>{
+        const m=title.match(/^([\d/]+")-(\d+) × ([\d\s/-]+")/);
+        if(!m)return;
+        const [,dia,tpi,l]=m, type=/flange bolt/.test(title)?"Non-serrated flange bolt":"Hex cap screw";
+        const length=l.replace(/-(?=\d+\/)/g," ");
+        const thread=tpi+" TPI · "+(tpi==="20"&&dia===half?"Fine (UNF)":"Coarse (UNC)");
+        const name=dia+"-"+tpi+" × "+length+" Grade 8 "+type.toLowerCase()+(/yellow zinc/.test(title)?", yellow zinc":"");
+        const key=[type,dia,thread,length].join("|");
+        if(!bolts.has(key))bolts.set(key,{name,spec:name,attrs:{type,dia,thread,length},references:[]});
+        if(ref?.mpn)bolts.get(key).references.push(ref);
+        if(ref?.name)groupedFittingKeys.add(ref.name);
+      };
+      for(const item of lists(grade).filter(i=>/hex cap screw|flange bolt/i.test(i.spec||i.name)))addBolt(item.spec||item.name,item);
+      addBolt('1/2"-20 × 3 1/2" SAE Grade 8 hex cap screw, yellow zinc',{maker:"Grainger",mpn:"25CT84",url:"https://www.grainger.com/product/Hex-Head-Cap-Screw-Steel-25CT84",spec:"10-pack"});
+      addBolt('1/2"-20 × 7" SAE Grade 8 hex cap screw, yellow zinc',{maker:"Grainger",mpn:"38TT08",url:"https://www.grainger.com/product/Hex-Head-Cap-Screw-Steel-38TT08",spec:"5-pack"});
+      defineConfig(grade,"Grade 8 Bolts",dims.bolts,[...bolts.values()],{type:"Hex cap screw",dia:half,thread:coarse,length:'3 1/2"'});
+      const originalNut=lists(grade).find(i=>i.mpn==="37559");
+      defineConfig(grade,"Grade 8 Nylock Nuts",dims.nuts,[
+        {name:'1/2"-13 Grade 8 nylon-insert locknut',attrs:{dia:half,thread:coarse},references:[originalNut,nutSource("50CNNE8Y",13)].filter(Boolean)},
+        {name:'1/2"-20 Grade 8 nylon-insert locknut',attrs:{dia:half,thread:fine},references:[nutSource("50FNNE8Y",20)]}
+      ],{thread:coarse});
+      const rods=[];
+      const rodref=(maker,mpn,url)=>({maker,mpn,url});
+      for(const [dia,tpi,six,ten] of [['1/4"',20,'R628','ROD14'],['3/8"',16,'R638','R1038'],[half,13,'R648','R1048']]){
+        const old=lists(strut).find(i=>i.name===dia+" Threaded Rod");
+        if(old)rods.push({...old,attrs:{dia,length:"Field footage"},spec:"Bulk footage. Add measured feet, not sticks."});
+        for(const [ft,sku] of [[6,six],[10,ten]]){
+          const link=sku==="ROD14"?"https://www.platt.com/p/0222493/dottie/all-threaded-rod-zinc-plated-1-4-x-10/781002173205/dotrod14":sku==="R648"?"https://www.platt.com/p/0552848/thomas-betts/steel-city-r-648-continuous-threaded-rod-1-2-13-6-ft-oal-steel-/785991703702/thbr648":"https://empower.abb.com/ecatalog/ec/EN_NA/p/"+sku;
+          const references=[rodref(sku==="ROD14"?"L.H. Dottie":"ABB Steel City",sku,link)];
+          if(sku==="R1048")references.push(rodref("Atkore PHD / Platt","PS 146 1/2 X 10' EG","https://www.platt.com/p/0000899/all-threaded-rod-zinc-plated-1-2-x-10/786364011776/121310tr"));
+          const name=dia+"-"+tpi+" × "+ft+" ft zinc-coated steel threaded rod";
+          rods.push({name,attrs:{dia,length:ft+" ft stick"},stockFt:ft,stockUnit:"stick",references});
+        }
+      }
+      for(const rod of rods)rod.note="Pick matching nuts and washers in Fasteners → Regular Zinc Nuts / Regular Zinc Washers.";
+      const short=lists(strut).find(i=>i.mpn==="ZH104 1/2X2EG");
+      if(short)rods.push({name:'1/2"-13 × 2 ft zinc-coated steel threaded rod',stockFt:2,stockUnit:"stick",attrs:{dia:half,length:"2 ft stick"},references:[short]});
+      defineConfig(strut,"Threaded Rod",dims.rod,rods,{dia:half,length:"6 ft stick"});
+
+      const makeEntry=(name,attrs,reference,units={})=>({name,attrs,references:[reference],...units});
+      const lengths=[["dia","Diameter"],["length","Stock length"]];
+      const emt="EMT Conduit",flex="Flex & Fittings",lv="Data / Low Voltage",cord="SOOW Cord";
+      defineConfig(emt,"EMT Conduit",lengths,lists(emt).filter(i=>i.emtFt&&i.mpn).map(r=>{
+        const dia=r.spec.startsWith("1/2")?'1/2"':'3/4"';
+        return makeEntry(dia+" EMT",{dia,length:"10 ft stick"},r,{emtFt:true});
+      }),{dia:half});
+      for(const group of [emt,flex,lv,cord]){
+        // Hide stock-card duplicates only after we have created the corresponding spec-first catalog entry.
+        for(const row of lists(group)){
+          if(group===flex&&/Metal Flex \(Greenfield\)$/.test(row.name))groupedFittingKeys.add(row.name);
+          if(group===cord&&/^\d+\/\d+ SOOW Cord$/.test(row.name))groupedFittingKeys.add(row.name);
+          if(group===lv&&/^(Cat 5\/6|18 AWG FPLP) /.test(row.name))groupedFittingKeys.add(row.name);
+        }
+      }
+      const flexOpts=lists(flex).filter(r=>r.mpn&&/coil/.test(r.spec||"")&&/(?:FMC|flexible steel conduit)/i.test(r.spec||""));
+      defineConfig(flex,"Flexible Metal Conduit", [["dia","Diameter"],["type","Material"],["length","Stock length"]],flexOpts.map(r=>{
+        const dia=r.spec.startsWith("1/2")?half:'3/4"',type=/aluminum/i.test(r.spec)?"Aluminum":"Steel";
+        const ft=r.stockFt||Number(r.spec.match(/(\d+) ft coil/)?.[1]);
+        return makeEntry(dia+" "+type.toLowerCase()+" flexible metal conduit · "+ft+" ft coil",{dia,type,length:ft+" ft coil"},r,{stockFt:ft,stockUnit:"coil"});
+      }),{dia:half,type:"Steel",length:"100 ft coil"});
+      const swSpecs="https://cabletechsupport.southwire.com/en/tile/10/spec/70000/?country=US";
+      const cordOd={"55809499":"0.608","55809599":"0.650","55809744":"0.665","55809646":"0.702","SOO14s3":"0.535","SOO14s4":"0.575","SOO10s3":"0.660","SOO10s4":"0.710","55809943":"0.530","283-3404C":"0.575"};
+      const annotateCord=r=>({...r,od:cordOd[r.mpn]||undefined,
+        spec:cordOd[r.mpn]?r.spec+" · catalog OD "+cordOd[r.mpn]+" in.":r.spec,
+        odSource:r.maker==="Southwire"&&cordOd[r.mpn]?swSpecs:r.mpn==="283-3404C"?"https://images.thdstatic.com/catalog/pdfImages/30/303bb587-95fb-439c-b73d-9f9760cb4c67.pdf#page=2":undefined});
+      const source=window.FGNonStorePartRefs||{};
+      const cordRows=lists(cord).filter(r=>r.mpn&&/SOOW/.test(r.spec||""));
+      const options=cordRows.map(r=>{
+        const [dia,type]=r.spec.split(" ")[0].split("/");
+        const length=r.byFt?"By the foot":r.stockFt+" ft coil";
+        return makeEntry(dia+"/"+type+" SOOW portable cord, 600 V"+(r.byFt?"":" · "+length),{dia:dia+" AWG",type,length},annotateCord(r),{byFt:r.byFt,stockFt:r.stockFt,stockUnit:r.stockUnit});
+      });
+      for(const [n,key,length,ft] of [[3,"10-3","By the foot",0],[4,"10-4","By the foot",0],[3,"55809744","250 ft reel",250],[4,"55809646","150 ft reel",150]]){
+        const r=source[key];if(!r)continue;
+        options.push(makeEntry("10/"+n+" SOOW portable cord, 600 V"+(ft?" · "+length:""),
+          {dia:"10 AWG",type:String(n),length},annotateCord(r),{byFt:!ft,stockFt:ft,stockUnit:ft?"reel":undefined,aliases:["10 gauge SO cord","10 AWG SOOW"]}));
+      }
+      for(const o of options){
+        const dims=o.references.filter(r=>r.od).map(r=>r.maker+" "+r.od+" in.");
+        o.note=dims.length?"Nominal outside diameter: "+dims.join("; ")+". Check the actual cord before picking a grip.":"Outside diameter varies by cord. Check the jacket specification before picking a grip.";
+      }
+      defineConfig(cord,"SOOW Portable Cord",[["dia","Wire gauge"],["type","Conductors"],["length","Stock length"]],options,{dia:"14 AWG",type:"3",length:"By the foot"});
+      const dataRows=lists(lv).filter(r=>/^Cat[56]/.test(r.spec||""));
+      defineConfig(lv,"Bulk Ethernet Cable",[["type","Cable type"],["length","Box length"]],dataRows.map(r=>{
+        const type=r.spec.split(" ")[0],length=r.stockFt.toLocaleString("en-US")+" ft";
+        return makeEntry(type+" UTP solid copper CMR riser cable · "+length+" box",{type,length},r,{stockFt:r.stockFt,stockUnit:"box"});
+      }),{type:"Cat6",length:"1,000 ft"});
+      const faRows=lists(lv).filter(r=>r.mpn&&/18\/2 red FPLP/.test(r.spec||"")).map(r=>{
+        const length=r.stockFt.toLocaleString("en-US")+" ft";
+        return makeEntry("18/2 red FPLP fire alarm cable · "+length+" spool",{type:"18/2",length},r,{stockFt:r.stockFt,stockUnit:"spool"});
+      });
+      for(const [type,sku] of [["18/2","45061104"],["16/2","45111004"],["14/2","45131004"],["12/2","45151004"]]){
+        const stockUnit=type==="18/2"?"pull box":"reel";
+        const r={maker:"Southwire Genesis",mpn:sku,url:"https://www.southwire.com/wire-cable/genesis-cable/genesis-fire-alarm-cable-unshielded-plenum/p/"+sku,spec:type+" solid copper · red · unshielded FPLP"};
+        const existing=faRows.find(o=>o.attrs.type===type&&o.stockFt===1000);
+        if(existing){existing.references.push(r);continue;}
+        faRows.push(makeEntry(type+" red FPLP fire alarm cable · 1,000 ft "+stockUnit,{type,length:"1,000 ft"},r,{stockFt:1000,stockUnit}));
+      }
+      defineConfig(lv,"Fire Alarm Cable · 2 Conductor",[["type","Wire size"],["length","Stock length"]],faRows,{type:"18/2",length:"500 ft",descending:["type"]});
+      // Use a buy-by-spec row for fittings with distinct connection styles.
+      // The old exact and field rows remain valid on saved jobs and in exports.
+      for(const group of MATERIALS.filter(g=>metalAisles.has(g.category))){
+        for(const i of group.items.map(norm)){
+          const refs=fittingFamilies.get(i.name);
+          if(!refs||refs.length<2)continue;
+          const sections=new Map();
+          for(const ref of refs){
+            const type=fittingStyle(ref)||"Standard";
+            if(!sections.has(type))sections.set(type,[]);
+            sections.get(type).push(ref);
+          }
+          const title=fittingTitle(i);
+          const entries=[...sections].map(([type,references])=>({
+            name:title+(type==="Standard"?"":" · "+type),attrs:{type},references
+          }));
+          // Do not make fit/approval claims. This indexes candidates, not a substitution.
+          if(entries.some(e=>e.name===i.name)) entries.forEach(e=>{if(e.name===i.name)e.name+=" · by specification";});
+          defineConfig(group.category,title,dims.fitting,entries);
+          groupedFittingKeys.add(i.name);
+        }
+      }
+    }
+    installSupplyConfigurations();
+    // Other existing retail listings are already linked to a stock row. Present that row once.
+    for(const group of MATERIALS){
+      for(const raw of group.items){
+        const item=norm(raw);
+        if(fittingFamilies.has(item.name)||!storeOptions[item.name]?.length)continue;
+        const options=[...storeOptions[item.name]];
+        const former=group.items.map(norm).find(o=>o.name===exactStock[item.name]);
+        if(former&&!options.some(o=>o.mpn===former.mpn&&o.maker===former.maker))options.push(former);
+        fittingFamilies.set(item.name,options);
+        for(const opt of options)groupedFittingKeys.add(opt.name);
+      }
+    }
+    function installFastenerConfigurations(){
+      const regular="Bolts, Nuts & Washers", anchors="Fasteners & Anchors",grade="Grade 8 Hardware",strut="Strut & Strut Hardware";
+      const sizes=[['1/4"',20,28],['5/16"',18,24],['3/8"',16,24],['7/16"',14,20],['1/2"',13,20]];
+      const pitches=(c,f)=>[[c,c+" TPI · Coarse (UNC)"],[f,f+" TPI · Fine (UNF)"]];
+      const inch=(whole,extra)=>({0:whole||"0",1:(whole?whole+" ":"")+"1/4",2:(whole?whole+" ":"")+"1/2",3:(whole?whole+" ":"")+"3/4"}[extra]+'"');
+      const lengths=[...Array.from({length:39},(_,i)=>i+2).filter(q=>q<=16||q%2===0).map(q=>inch(Math.floor(q/4),q%4)),'5/8"','7/8"'];
+      const desc=(name,attrs,references=[],extra={})=>({name,attrs,references,...extra});
+      const ref=(maker,mpn,url,spec)=>({maker,mpn,url,spec});
+      const bd=(id)=>ref("Bolt Depot",String(id),"https://boltdepot.com/Product-Details?product="+id);
+      const pick=(cat,q)=>lists(cat).find(i=>i.mpn===q)||null;
+      const refs=(...rs)=>rs.filter(Boolean);
+      const hide=(category,re)=>lists(category).filter(o=>re.test(o.name)).forEach(o=>groupedFittingKeys.add(o.name));
+      const fields=[["dia","Diameter"],["thread","Thread"],["length","Length"]];
+      const zincBoltRefs=window.FGZincBoltRefs||{};
+      defineConfig(regular,"Regular Zinc Hex Bolts",fields,sizes.flatMap(([dia,c,f])=>pitches(c,f).flatMap(([tpi,thread])=>lengths.map(length=>{
+        const key=dia+"-"+tpi+" × "+length;
+        const hillman={'1/2"-13 × 10"':"190364",'1/2"-13 × 3"':"880058",'1/4"-20 × 1 1/2"':"190021",'1/4"-20 × 1/2"':"190003"};
+        const sku=zincBoltRefs[key], addl=window.FGNonStorePartRefs?.[hillman[key]];
+        return desc(key+" zinc-plated steel hex bolt",{dia,thread,length},refs(sku?bd(sku):null,addl),{
+          aliases:["regular zinc bolt","zinc hex bolt",dia+"-"+tpi+" x "+length],
+          lookup:!sku?"https://boltdepot.com/BrowseList?Category=Hex_bolts&F_Material=Steel&F_Plating=Zinc&Subcategory=Hex_bolts&Units=US":""
+        });
+      }))),{dia:'1/2"',thread:"13 TPI · Coarse (UNC)",length:'3"'});
+      hide(regular,/ Bolts$/i);
+
+      const nutTypes=["Hex nut","Nylon-insert locknut"];
+      defineConfig(regular,"Regular Zinc Nuts",[["type","Nut type"],["dia","Diameter"],["thread","Thread"]],nutTypes.flatMap(type=>sizes.flatMap(([dia,c,f])=>pitches(c,f).map(([p,thread])=>{
+        const name=dia+"-"+p+" zinc-plated steel "+type.toLowerCase();
+        const referenceByType=type==="Hex nut"?{'1/4"-20':2648,'1/2"-13':2652}:{'1/4"-20':2624,'1/2"-13':2627};
+        const catalogId=referenceByType[dia+"-"+p];
+        const references=catalogId?[bd(catalogId)]:[];
+        if(dia==='1/2"'&&p===13){
+          const mpn=type==="Hex nut"?"150015":"180159";
+          const url=type==="Hex nut"?"https://www.lowes.com/pd/Hillman-13-x-1-2-in-Zinc-plated-Steel-Hex-Nut-50-Count/3058553":"https://www.lowes.com/pd/Hillman-1-2-in-Zinc-Plated-Standard-SAE-Nylon-Insert-Lock-Nut/3058727";
+          references.unshift(ref("Hillman",mpn,url,"1/2-13 zinc-plated steel"));
+        }
+        if(type==="Hex nut"&&((dia==='1/4"'&&p===20)||(dia==='1/2"'&&p===13))){
+          const slug=dia.replace("/", "-").replace('"',"")+"-"+p;
+          references.push(ref("Bolts & Nuts","","https://boltsandnuts.com/products/"+slug+"-grade-2-finished-hex-nuts-zinc-clear","Clear zinc, Grade 2 hex nut"));
+        }
+        return desc(name,{type,dia,thread},references,{aliases:type.startsWith("Nylon")?["nylock","nyloc"]:[]});
+      }))),{type:"Hex nut",dia:'1/2"',thread:"13 TPI · Coarse (UNC)"});
+      hide(regular,/" (?:Nylock )?Nut$/i);
+      const washTypes=["SAE flat washer","Fender washer","Split lock washer"];
+      const washerRefs={"SAE flat washer":{'1/4"':2976,'1/2"':2980},"Split lock washer":{'1/4"':3024,'1/2"':3028}};
+      const wash=washTypes.flatMap(type=>sizes.map(([dia])=>desc(dia+" bolt size · zinc-plated steel "+type.toLowerCase(),{type,dia},washerRefs[type]?.[dia]?refs(bd(washerRefs[type][dia])):[])));
+      wash.push(desc("1 in. outside-diameter fender washer; match center hole",{type:"Fender washer",dia:"1 in. outside dia. · Match hole"}));
+      defineConfig(regular,"Regular Zinc Washers",[["type","Washer type"],["dia","Size"]],wash,{type:"SAE flat washer",dia:'1/2"'});
+      hide(regular,/Washer/i);
+      // Only suppress legacy rows; newly configured rows already retain their own pickup keys.
+      hide(grade,/1136406/);
+      hide(grade,/hardened washer \(SAE\)/i);
+
+      const concreteRef=pick(anchors,"24215"),toggleRef=pick(anchors,"803742");
+      const catalog=code=>window.FGFieldPartRefs?.[code];
+      const plusCode=(dia,l)=>catalog(window.FGToggleRefs?.[dia+" × "+l]);
+
+      const sizeLen=[["dia","Diameter"],["length","Length"]];
+      const singleHead=[["type","Head type"],...sizeLen];
+      const all=["1 1/4","1 3/4","2 1/4","2 3/4","3 1/4","4"];
+      defineConfig(anchors,"Concrete Screws",singleHead,["Hex washer head","Flat head"].flatMap(type=>['3/16"','1/4"'].flatMap(dia=>all.map(l=>{
+        const length=l+'"';return desc(dia+" × "+length+" concrete screw · "+type,{type,dia,length},type==="Hex washer head"&&dia==='1/4"'&&l==="1 1/4"?refs(concreteRef):[],{aliases:["tapcon","masonry screw"]});
+      }))),{type:"Hex washer head",dia:'1/4"',length:'1 1/4"'});
+      hide(anchors,/Tapcons$/i);
+      defineConfig(anchors,"Spring Toggle Bolts",sizeLen,['3/16"','1/4"','5/16"','3/8"','1/2"'].flatMap(dia=>
+        Array.from({length:8},(_,i)=>String(i+3)).map(l=>{
+          const length=l+'"';
+          const references=refs(plusCode(dia.slice(0,-1),l),dia==='1/4"'&&l==="3"?toggleRef:null);
+          return desc(dia+" × "+length+" spring-wing toggle bolt assembly",{dia,length},references,{
+            lookup:!references.length?"https://www.fastenersplus.com/collections/toggle-bolts":"",
+            note:!references.length?"Ask the counter to confirm the length and matching wing.":""
+          });
+        })
+      ),{dia:'1/4"',length:'3"'});
+      hide(anchors,/Toggle Bolts$/i);
+      defineConfig(anchors,"Drywall & Plastic Anchor Kits",[["type","Anchor type"]],[
+        desc("Ribbed plastic anchor and screw assortment kit",{type:"Ribbed plastic"},refs(pick(anchors,"860648")),{countUnit:"kit"}),
+        desc("Self-drilling drywall anchor and screw kit",{type:"Self-drilling drywall"},refs(pick(anchors,"99303")),{countUnit:"kit"}),
+        desc('#8 × 1 1/4" zinc self-drilling Sheetrock anchor kit · 50 anchors with screws',{type:"Zinc Sheetrock · 50 anchors"},refs(catalog("SF-MS-DP00230")),{countUnit:"kit",aliases:["marysino","sheetrock anchor kit","drywall anchor kit"]})
+      ],{type:"Zinc Sheetrock · 50 anchors"});
+      hide(anchors,/^(?:Plastic|Sheetrock) Anchor Kit$/i);
+
+      const standardMetal=["Hex washer head","Pan head"].flatMap(type=>['#8','#10','#12','1/4"'].flatMap(dia=>['1/2"','3/4"','1"','1 1/4"','1 1/2"','2"'].map(length=>
+        desc(dia+" × "+length+" self-drilling metal screw · "+type,{type,dia,length},[],{aliases:["tek screw","self drilling screw"]})
+      )));
+      const hexDriver=["Self-drilling · 5/16 in. hex drive","Self-tapping Type AB · 5/16 in. hex drive"].flatMap(type=>
+        ['1/2"','5/8"','3/4"','1"','1 1/4"','1 1/2"','2"','2 1/2"','3"'].map(length=>{
+          const drilling=type.startsWith("Self-drilling");
+          const references=length==='3/4"'?refs(drilling?ref("Daggerz","SDZ12034","https://www.fastenersplus.com/products/12-x-3-4-self-drilling-metal-screw-hex-head-zinc-pkg-5000","5/16 in. hex drive, zinc, retail carton of 5,000"):catalog("ST-394H"),
+            drilling?ref("Fastener SuperStore","154103","https://www.fastenersuperstore.com/products/154103/self-drilling-screws","Unslotted zinc-plated hex washer head"):null):[];
+          return desc('#12 × '+length+' zinc-plated '+(drilling?'self-drilling metal screw':'Type AB self-tapping sheet-metal screw')+' · 5/16 in. hex washer head',
+            {type,dia:"#12",length},references,{aliases:["5/16 hex head","5/16 hex driver",drilling?"tek screw":"sheet metal screw"],note:drilling?"5/16 in. is the driver size; #12 is the screw size.":"5/16 in. is the driver size; Type AB is not drill-point."});
+        })
+      );
+      defineConfig(anchors,"Self-Tapping & Self-Drilling Metal Screws",[["type","Point and head"],["dia","Screw size"],["length","Length"]],[...hexDriver,...standardMetal],
+        {type:"Self-drilling · 5/16 in. hex drive",dia:"#12",length:'3/4"'});
+      hide(anchors,/Self Drilling Screws$/i);
+      const woodRef={"1":pick(anchors,"4101010400252"),"2":pick(anchors,"4101010400502")};
+      const woodCatalog={"#8 1":"35053","#8 1 1/2":"35055"};
+      defineConfig(anchors,"Wood Screws",[["dia","Screw size"],["length","Length"]],['#6','#8','#10','#12'].flatMap(dia=>["1/2","5/8","3/4","1","1 1/4","1 1/2","1 3/4","2","2 1/2","3"].map(l=>{
+        const length=l+'"';
+        return desc(dia+" × "+length+" all-purpose interior flat-head wood screw",{dia,length},
+          refs(dia==="#8"?woodRef[l]:null,window.FGNonStorePartRefs?.[woodCatalog[dia+" "+l]]),{aliases:["Phillips wood screw","all purpose screw"]});
+      })),{dia:"#8",length:'1"'});
+      const machine={"3/8":"1583","1/2":"1584","5/8":"1585","3/4":"1586","1":"1587","1 1/4":"1588","1 1/2":"1589","2":"1590","2 1/4":"9276","2 1/2":"1591","3":"1592"};
+      defineConfig(regular,"1/4-20 Phillips Pan-Head Machine Screws",[["length","Length"]],Object.entries(machine).map(([l,sku])=>{
+        const length=l+'"',hillman=l==="1/2"?"3312":l==="3/4"?"3313":l==="1 1/4"?"45751":null;
+        return desc('1/4"-20 × '+length+" Phillips pan-head machine screw",{length},refs(catalog(hillman),bd(sku)),{aliases:["quarter twenty Phillips pan head","machine screws"]});
+      }),{length:'1/2"'});
+      hide(anchors,/All Purpose Screws$/i);
+
+      defineConfig(strut,"Strut Spring Nuts",[["dia","Thread size"]],[
+        desc('1/4"-20 strut channel spring nut',{dia:'1/4"-20'},refs(pick(strut,"ZA1001/4EG-10"))),
+        desc('3/8"-16 strut channel spring nut',{dia:'3/8"-16'},refs(pick(strut,"ZA1003/8EG-10")))
+      ],{dia:'1/4"-20'});
+      hide(strut,/ Spring Nuts$/i);
+      defineConfig(strut,"Malleable Beam Clamps",[["dia","Thread size"]],[
+        desc('1/4"-20 malleable beam clamp',{dia:'1/4"-20'},refs(pick(strut,"96560"))),
+        desc('3/8"-16 malleable beam clamp',{dia:'3/8"-16'})
+      ],{dia:'1/4"-20'});
+      hide(strut,/ Malleable Beam Clamps$/i);
+      const nonStore=window.FGNonStorePartRefs||{}, box="Boxes & Covers";
+      const steelBox=nonStore["52171-1"],steelCover=nonStore["52C1-50R"];
+      const baseBox='4 in. square × 2-1/8 in. deep unpainted steel box, 30.3 cu in.';
+      const blank='4 in. square flat blank steel cover';
+      // Keep the old set key for saved carts; new orders use independent stock lines.
+      lists(box).filter(o=>/4 Sq Box|52171-1234RD|52C1/.test(o.name)).forEach(o=>groupedFittingKeys.add(o.name));
+      const existingSet=baseBox+" + "+blank;
+      const boxes=MATERIALS.find(g=>g.category===box).items;
+      boxes.push(desc(existingSet,{type:"Box + blank cover"},refs(steelBox,steelCover),{configRow:true,countUnit:"set",boxSet:true}));
+      groupedFittingKeys.add(existingSet);
+      for(const [name,unit,source,aliases] of [[baseBox,"box",steelBox,["4 sq box","4 square box","metal junction box"]],[blank,"cover",steelCover,["4sq plate","4 square plate","flat blank plate"]]]){
+        boxes.push({name,countUnit:unit,mpn:source?.mpn,spec:name,maker:"Steel City",url:source?.url,image:source?.image,references:refs(source),aliases});
+      }
+      const drillDefault="Cobalt twist bit";
+      const drillMore="Reduced-shank metal bit";
+      const mil=(sku,slug,spec)=>ref("Milwaukee",sku,"https://www.milwaukeetool.com/"+(slug?"products/details/"+slug+"/":"")+sku,spec);
+      const bitRows=[];
+      const divisor=(a,b)=>b?divisor(b,a%b):a;
+      for(let x=12;x<=32;x++){
+        const d=divisor(x,64),size=x/d+"/"+64/d, dia=size+'"';
+        const sku="48-89-"+(2297+x);
+        bitRows.push(desc(dia+" cobalt twist drill bit for metal",{type:drillDefault,dia},[mil(sku,size.replace("/","-")+"-cobalt-red-helix-drill-bit","Red Helix Cobalt")],{aliases:["drill bits","cobalt bit",size+" inch"]}));
+      }
+      for(const [size,sku] of [["9/16","48-89-4634"],["5/8","48-89-4636"],["11/16","DWDRSD11/16"],["3/4","48-89-4640"]]){
+        bitRows.push(desc(size+'" reduced-shank drill bit for metal',{type:drillMore,dia:size+'"'},[size==="11/16"?ref("Drill America",sku,"https://drillsandcutters.com/11-16-hss-1-2-reduced-shank-silver-and-deming-drill-bit/","Black oxide HSS · 1/2 in. shank"):mil(sku,size.replace("/","-")+"-titanium-silver-and-deming-bit","Titanium Silver and Deming · 1/2 in. shank")],{aliases:["drill bits","silver deming",size+" inch"]}));
+      }
+      defineConfig("Bits & Blades","Metal Drill Bits",[["type","Bit type"],["dia","Diameter"]],bitRows,{type:drillDefault,subtitle:"Cobalt twist and reduced-shank options",dia:'3/16"'});
+      const goldRows=[];
+      for(let x=4;x<=32;x++){
+        const d=divisor(x,64),size=x/d+"/"+64/d,dia=size+'"';
+        const sku="48-89-"+(4597+x);
+        const source=mil(sku,size.replace("/","-")+"-shockwave-impact-duty-red-helix-titanium-drill-bit","SHOCKWAVE RED HELIX · titanium-coated · 1/4 in. hex shank");
+        goldRows.push(desc(dia+" Milwaukee Gold Titanium Drill Bit",{dia},[source],{
+          aliases:["gold bit","gold drill bits","titanium twist bit","impact drill bit",size+" inch"],
+          note:"Gold titanium coating. 1/4 in. hex shank."+([8,16].includes(x)?" Catalog photo shows multiple bits; enter the number of individual bits you need.":"")
+        }));
+      }
+      defineConfig("Bits & Blades","Milwaukee Gold Titanium Drill Bits",[["dia","Diameter"]],goldRows,{dia:'1/16"',subtitle:'1/16″–1/2″ · 1/4″ hex shank'});
+      const stepSpecs=[
+        ['#1 · 1/8"–1/2"','1/32" steps · 13 hole sizes','10231','https://www.irwintools.com/product/10231/unibita-18-12-high-speed-steel-fractional-step-drill-bit-1','48-89-9201','1/8 to 1/2'],
+        ['#2 · 3/16"–1/2"','1/16" steps · 6 hole sizes','10232','https://www.supplyhouse.com/Irwin-10232-3-16-to-1-2-Unibit-High-Speed-Steel-Step-Drill-Bit-10232','48-89-9202','3/16 to 1/2'],
+        ['#3 · 1/4"–3/4"','1/16" steps · 9 hole sizes','10233','https://www.supplyhouse.com/Irwin-10233-1-4-to-3-4-Unibit-High-Speed-Steel-Step-Drill-Bit-10233','48-89-9203','1/4 to 3/4']
+      ];
+      const stepRows=stepSpecs.map(([dia,increment,sku,url,msku,range])=>
+        desc("Step Drill Bit "+dia,{dia},[
+          ref("Irwin Unibit",sku,url,"High-speed steel · "+increment),
+          mil(msku,msku==="48-89-9203"?"3-step-drill-bit-1-4-3-4-by-1-16":null,"JAM-FREE black oxide · "+increment)
+        ],{aliases:["unibit","uni bit","unibits","step bit","step drill",range],note:increment,showAllPhotos:true}));
+      // Keep the prior cart lines in exports without showing them as ordering choices.
+      defineConfig("Bits & Blades","Retired step bit lines",[],[...stepRows,
+        desc('1/2" max Milwaukee SHOCKWAVE step bit #1',{dia:'1/2"'},[
+          mil("48-89-9241","shockwave-impact-duty-1-1-8-1-2","Impact Duty · 1/8″–1/2″")])
+      ]);
+      configured.delete("Retired step bit lines");
+      const electricalSteps=[
+        ['1/2"','#1','Black oxide · 13 hole sizes from 1/8″ to 1/2″ in 1/32″ steps.',"48-89-9201",null,'1/8 to 1/2'],
+        ['7/8"','#4','Impact-rated titanium · 12 hole sizes from 3/16″ to 7/8″ in 1/16″ steps.',"48-89-9244",null,'3/16 to 7/8'],
+        ['1 1/8"','#9','Impact-rated titanium · Two hole sizes: 7/8″ and 1-1/8″.',"48-89-9249",null,'1-1/8']
+      ];
+      defineConfig("Bits & Blades","Unibits / Step Drill Bits",[["dia","Maximum hole size"]],
+        electricalSteps.map(([dia,no,note,sku,slug,range])=>desc(
+          dia+" max Milwaukee "+(no==="#1"?"black oxide":"SHOCKWAVE")+" step bit "+no,{dia},
+          [mil(sku,slug,note)],{note,aliases:["unibit","uni bit","unibits","step bit","step drill",range]}
+        )),{dia:'1/2"',subtitle:'1/2″, 7/8″ and 1-1/8″ maximum · Milwaukee'});
+      const bladeRows=[
+        ['27"',"48-39-0572","18 TPI","M12 Sub-Compact · 2429 series"],
+        ['30 9/16"',"48-39-0631","12/14 TPI","M12 FUEL Compact · 2529 series","https://www.milwaukeetool.ca/48-39-0631"],
+        ['32 7/8"',"48-39-0579","18 TPI","Compact · check your model’s blade length"],
+        ['35 3/8"',"48-39-0529","18 TPI","M18 Compact · check your model’s blade length"],
+        ['44 7/8"',"48-39-0521","18 TPI","M18 Deep Cut · check your model’s blade length"]
+      ];
+      defineConfig("Bits & Blades","Milwaukee Portable Band Saw Blades",[["length","Blade length"]],bladeRows.map(([length,sku,pitch,model,url])=>
+        desc(length+" Milwaukee portable band saw blade · "+pitch,{length},[{...mil(sku,null,model),...(url?{url}:{})}],{pack:3,note:model+" · 3 blades per pack",aliases:["bandsaw","band saw","Milwaukee blade",model]})),{length:'27"'});
+      defineConfig("Couplings & Connectors","Metal NM / Romex Connectors",[["dia","Box knockout"]],[
+        desc('Die-cast zinc two-screw NM cable clamp · 1/2 in. knockout',{dia:'1/2"'},refs(nonStore["841"]),{aliases:["metal Romex connector","3/8 in NM clamp"]}),
+        desc('Die-cast zinc two-screw NM cable clamp · 3/4 in. knockout',{dia:'3/4"'},refs(nonStore["842"]),{aliases:["metal Romex connector"]})
+      ],{dia:'1/2"'});
+      const grips="SOOW Cord";
+      const gripRows=[['1/2"','.385–.600','LPCG507'],['3/4"','.385–.750','LPCG757']];
+      defineConfig(grips,"Low-Profile Cord Grips",[["dia","Trade size"]],gripRows.map(([dia,range,code])=>{
+        const prior=lists(grips).find(x=>x.mpn===code);
+        const reference=catalog(code)||prior;
+        if(prior)groupedFittingKeys.add(prior.name);
+        return desc(dia+" low-profile nonmetallic strain-relief cord grip · "+range+" in. cord OD",{dia},refs(reference),{
+          aliases:["cord connector","strain relief","liquid-tight"],note:"Match the opening trade size and the outside diameter of the cord."
+        });
+      }),{dia:'1/2"'});
+      hide(grips,/^Arlington LPCG507|^Arlington LPCG757/);
+    }
+    installFastenerConfigurations();
+    function installTwoPoleBreakers(){
+      const plug="Plug-on (push-on)",bolt="Bolt-on";
+      const families=[
+        ["Square D","QO",plug,"QO220","QO230",mpn=>SQUARE_D+mpn+"/"],
+        ["Square D","QOB",bolt,"QOB220","QOB230",mpn=>SQUARE_D+mpn+"/"],
+        ["Square D","Homeline",plug,"HOM220","HOM230",mpn=>SQUARE_D+mpn+"/"],
+        ["Eaton / Cutler-Hammer","BR",plug,"BR220","BR230",mpn=>EATON+mpn+".html"],
+        ["Eaton / Cutler-Hammer","CH",plug,"CH220","CH230",()=> "https://www.eaton.com/content/dam/eaton/products/electrical-circuit-protection/circuit-breakers/residential-circuit-breakers/CH-Type-Plug-On-Loadcentre-and-Circuit-Breakers.pdf#page=3"],
+        ["Eaton / Cutler-Hammer","BAB",bolt,"BAB2020","BAB2030",mpn=>EATON+mpn+".html"],
+        ["GE / ABB","Q-Line THQL",plug,"THQL2120","THQL2130",mpn=>ABB+mpn],
+        ["GE / ABB","Q-Line THQB",bolt,"THQB2120","THQB2130",mpn=>ABB+mpn],
+        ["Siemens","QP",plug,"Q220","Q230",()=> "https://support.industry.siemens.com/cs/attachments/109983287/SF-17-Sect-01-ALL-web.pdf#page=44"],
+        ["Siemens","BL",bolt,"B220","B230",()=> "https://support.industry.siemens.com/cs/attachments/109983309/SF-17-Sect-07-ALL-web.pdf#page=18"]
+      ];
+      const options=families.flatMap(([maker,type,mount,twenty,thirty,link])=>[[20,twenty],[30,thirty]].map(([a,mpn])=>{
+        const amps=a+" A",spec=type+" · "+mount+" · "+amps+" · 2-pole · 240 V class";
+        const source={maker,mpn,spec,url:link(mpn),image:window.FGMaterialPhotos?.[mpn],photoExample:type==="CH"};
+        return {...part(maker,mpn,spec,source.url),twoPole:true,attrs:{mount,amps,family:maker+" "+type},references:[source],aliases:["240v","2 pole","two pole","single phase",a+"a",maker+" "+type],note:"Match the breaker type and interrupt rating on the panel label."};
+      }));
+      defineConfig(TWO_POLE,"Single-phase 2-pole breakers",[["mount","Mounting"],["amps","Amps"],["family","Panel breaker family"]],options,{mount:plug,amps:"20 A",family:"Square D QO",subtitle:"20A and 30A · Bolt-on and plug-on"});
+    }
+    installTwoPoleBreakers();
+
+    function inchValue(s){
+      const m=s.match(/^(?:(\d+)\s+)?(\d+)\/(\d+)"$/);
+      if(m)return Number(m[1]||0)+Number(m[2])/Number(m[3]);
+      if(/^\d+"$/.test(s))return parseFloat(s);
+      return null;
+    }
+    function orderChoices(a,b){
+      const x=inchValue(a),y=inchValue(b);
+      if(x!==null&&y!==null)return x-y;
+      if(/ft stick|Field footage/.test(a+b))return (parseFloat(a)||1e4)-(parseFloat(b)||1e4);
+      return a.localeCompare(b,undefined,{numeric:true});
+    }
+    function configPick(config,pref){
+      let candidates=config.options;
+      const fields=config.fields.map(([key,label])=>{
+        const values=[...new Set(candidates.map(o=>o.attrs[key]))].sort(orderChoices);
+        if(config.prefs.descending?.includes(key))values.reverse();
+        const value=values.includes(pref[key])?pref[key]:values[0];
+        candidates=candidates.filter(o=>o.attrs[key]===value);
+        return {key,label,values,value};
+      });
+      return {fields,option:candidates[0]};
+    }
+    function referenceText(item){
+      return (item.references||[]).filter(r=>r.mpn).map(r=>r.maker+" "+r.mpn+(r.od?" (nominal OD "+r.od+" in.)":"")).join("; ");
+    }
+    function ConfigDialog({config,search,onClose,onAdd}){
+      const initial=config.options.find(o=>search?.trim()&&o.references?.some(r=>r.mpn&&r.mpn.toLowerCase()===search.trim().toLowerCase()));
+      const [prefs,setPrefs]=useState({...config.prefs,...initial?.attrs});
+      const [amount,setAmount]=useState(1);
+      const dlg=React.useRef(null);
+      useEffect(()=>{dlg.current?.showModal();},[]);
+      const {fields,option}=configPick(config,prefs);
+      const refs=option.references||[];
+      const hasArt=r=>r.image||window.FGMaterialPhotos?.[r.mpn];
+      const exactPhoto=refs.find(hasArt);
+      const refurbOption=option.twoPole&&window.FGRefurbSources?.[option.mpn];
+      const photo=exactPhoto||((config.title==="Low-Profile Cord Grips")?undefined:
+        config.options.filter(o=>o.attrs.type===option.attrs.type).flatMap(o=>o.references||[]).find(hasArt));
+      const numberedRefs=refs.filter(r=>r.mpn).length;
+      const what=option.countUnit?option.countUnit+(option.countUnit==="box"?"es":"s"):option.pack>1?"packs":option.byFt?"feet":option.emtFt?"sticks":option.stockFt?(option.stockUnit==="box"?"boxes":option.stockUnit+"s"):"pieces";
+      const n=Math.max(0,Math.floor(Number(amount)||0));
+      return <dialog className="shop-detail config-dialog" ref={dlg} onCancel={e=>{e.preventDefault();onClose();}} aria-labelledby="config-heading">
+        <button className="shop-detail-close" type="button" onClick={onClose} aria-label="Close product details">×</button>
+        <small>{config.category}</small><h2 id="config-heading">{config.title}</h2>
+        <div className="config-fields">{fields.map(({key,label,values,value})=><label key={key}>{label}
+          <select value={value} onChange={e=>setPrefs({...Object.fromEntries(fields.map(f=>[f.key,f.value])),[key]:e.target.value})}>
+            {values.map(v=><option key={v}>{v}</option>)}
+          </select></label>)}</div>
+        <div className="pickup-choice">
+          {(option.showAllPhotos?refs.filter(hasArt):photo?[photo]:[]).map(r=><img key={r.mpn} src={r.image||window.FGMaterialPhotos?.[r.mpn]} alt={"Catalog example: "+r.maker+" "+r.mpn} title={r.photoExample?"Catalog example":exactPhoto?"Catalog photo":"Reference photo; selected dimensions may differ"} referrerPolicy="no-referrer"/>)}
+          <div><b>{option.name}</b>{option.note&&<p>{option.note}</p>}{photo&&(!exactPhoto||photo.photoExample)&&<p>Photo is a catalog example.</p>}<p>Quantity in {what}.{option.twoPole?"":" No brand required."}</p></div>
+        </div>
+        <div className="pickup-qty"><label>Quantity ({what})<input type="number" inputMode="numeric" min="1" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
+          <button className="shop-add" type="button" disabled={!n} onClick={()=>{onAdd(option.name,n);onClose();}}>Add {n?qtyDisplay(option,n):"to job cart"}</button>
+          {refurbOption&&<button type="button" className="shop-secondary" disabled={!n} onClick={()=>{onAdd(refurbKey(option.name),n);onClose();}}>Add refurbished</button>}</div>
+        {refs.length>0&&<details className="config-refs"><summary>{numberedRefs?"Counter reference part numbers ("+numberedRefs+")":"Catalog reference"}</summary>
+          <ul className="retail-options">{refs.map((r,i)=><li key={r.mpn+":"+i}><div>
+          <a href={r.url} target="_blank" rel="noopener noreferrer">{r.maker}{r.mpn?" · "+r.mpn:""}</a>
+          {r.spec&&<div>{r.spec}</div>}{r.odSource&&<a href={r.odSource} target="_blank" rel="noopener noreferrer">Manufacturer OD table</a>}</div></li>)}</ul></details>}
+        {refurbOption&&<p className="size-lookup"><a href={refurbOption.url} target="_blank" rel="noopener noreferrer">Refurbished listing · {refurbOption.sku}</a></p>}
+        {!refs.length&&option.lookup&&<p className="size-lookup"><a href={option.lookup} target="_blank" rel="noopener noreferrer">Browse supplier catalog</a> <small>· Ask the counter for this size</small></p>}
+      </dialog>;
+    }
+    function stockCodeMatch(raw,code){
+      const row=norm(raw);
+      return [(existingStockRefs[row.name]||row).mpn,...(row.references||[]).map(r=>r.mpn)].some(x=>x&&x.toLowerCase()===code);
+    }
+    let lastCode="", lastCodeKnown=false;
+    function exactCodeSearch(search){
+      const code=search.trim().toLowerCase();
+      if(code!==lastCode){
+        lastCode=code;
+        lastCodeKnown=code.length>=2&&MATERIALS.some(g=>g.items.some(row=>stockCodeMatch(row,code)));
+      }
+      return lastCodeKnown?code:"";
+    }
+    function visibleMaterials({category,items},shopView,filterFilled,quantities,search){
+      const code=exactCodeSearch(search);
+      const rows=filterFilled?items:[...items,...[...configured.values()].filter(g=>g.category===category).map(g=>({name:g.title,config:g}))];
+      const visible=rows.filter(raw=>{
+        const i=norm(raw);
+        if(i.config)return code?i.config.options.some(o=>stockCodeMatch(o,code)):!search.trim()||matchStock(i,search)||i.config.options.some(o=>matchStock(o,search)||o.references?.some(r=>matchStock(r,search)));
+        if(filterFilled && !(quantities[i.name]>0))return false;
+        if(!filterFilled && groupedFittingKeys.has(i.name))return false;
+        if(!filterFilled && shopView==="cards" && i.catalogChoice)return false;
+        if(code)return stockCodeMatch(i,code)||(!filterFilled&&productOptions(i).some(o=>stockCodeMatch(o,code)));
+        return !search.trim() || matchStock(i,search) || (!filterFilled && fittingFamilies.has(i.name) &&
+          (matchStock({...i,name:fittingTitle(i)},search)||productOptions(i).some(o=>matchStock(o,search))));
+      });
+      return visible;
+    }
+    const REFURB_CATEGORY="Breakers · Refurbished";
+    const refurbKey=name=>name+" · Refurbished";
+    const breakerItems=MATERIALS.filter(g=>g.category.startsWith("Breakers")).flatMap(g=>g.items).filter(i=>!i.twoPole||window.FGRefurbSources?.[i.mpn]);
+    MATERIALS.splice(MATERIALS.findIndex(g=>g.category==="Grade 8 Hardware"),0,{
+      category:REFURB_CATEGORY,
+      items:breakerItems.map(i=>({...i,name:refurbKey(i.name),refurbished:true,references:i.twoPole?[]:i.references,aliases:[...(i.aliases||[]),"refurbished "+i.mpn,"reconditioned "+i.mpn]}))
+    });
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     // Normalize: items can be strings or objects
@@ -210,17 +884,24 @@
 
     // How a quantity shows on the final list/print
     function qtyDisplay(item, qty) {
-      const { emtFt, byFt } = norm(item);
+      const { emtFt, byFt, pack, stockFt, stockUnit } = norm(item);
+      if (pack>1) return `${qty} pack${qty===1?"":"s"} · ${qty*pack} pieces`;
       if (emtFt) return `${qty} stick${qty !== 1 ? "s" : ""} · ${qty * 10} ft`;
       if (byFt)  return `${qty} ft`;
+      if(item.boxSet)return `${qty} ${qty===1?"set · 1 box + 1 cover":`sets · ${qty} boxes + ${qty} covers`}`;
+      if(item.countUnit)return `${qty} ${item.countUnit}${qty===1?"":item.countUnit==="box"?"es":"s"}`;
+      if (item.configRow&&!stockFt) return `${qty} piece${qty===1?"":"s"}`;
+      if (stockFt) return `${qty} ${stockUnit}${qty===1?"":stockUnit.endsWith("box")?"es":"s"} · ${(qty*stockFt).toLocaleString("en-US")} ft`;
       return String(qty);
     }
 
     // Small hint shown under item name while entering qty
     function unitHint(item) {
-      const { emtFt, byFt } = norm(item);
+      const { emtFt, byFt, pack, stockFt, stockUnit } = norm(item);
+      if (pack>1) return `${pack} pieces per pack`;
       if (emtFt) return "sticks · 10 ft each";
       if (byFt)  return "enter feet";
+      if (stockFt) return `${stockFt.toLocaleString("en-US")} ft per ${stockUnit}`;
       return null;
     }
 
@@ -255,8 +936,122 @@
       return null;
     }
 
+    const realBreaker="../shared/material-images/catalog-bab3030h.webp";
+    const bitsBay="../shared/material-images/catalog-48-89-2332.webp";
+    const stockPhoto={"Grade 8 Hardware":"fasteners","EMT Conduit":"emt","Couplings & Connectors":"couplings","Boxes & Covers":"boxes","Strut & Strut Hardware":"strut","Bolts, Nuts & Washers":"nuts","Fasteners & Anchors":"fasteners"};
+    const aisles=[
+      {id:"breakers",sign:"05",name:"Breakers",art:"breakers",detail:"2-pole and 3-pole",groups:[TWO_POLE,"Breakers · 3-pole · 240 V class","Breakers · 3-pole · 480Y/277 V class","Breakers · 3-pole · Eaton molded case","Breakers · Legacy / nameplate check","Breakers · Same-family variants",REFURB_CATEGORY]},
+      {id:"raceway",sign:"01", name:"Conduit & fittings",art:"conduit",detail:"EMT, flex, boxes",groups:["EMT Conduit","Couplings & Connectors","Boxes & Covers","Flex & Fittings"]},
+      {id:"mounting",sign:"02", name:"Mounting",art:"mounting",detail:"Strut, straps, clamps",groups:["Straps & Hangers","Caddy Hardware","Strut & Strut Hardware"]},
+      {id:"fasteners",sign:"03", name:"Fasteners",art:"fasteners",detail:"Bolts, screws, anchors",groups:["Grade 8 Hardware","Bolts, Nuts & Washers","Fasteners & Anchors"]},
+      {id:"wire",sign:"04", name:"Wire & terminations",art:"wire",detail:"THHN, cord, FA, data",groups:["#12 THHN Wire","#10 THHN Wire","SOOW Cord","Data / Low Voltage","Wire Nuts","Terminals & Tape"]},
+      {id:"bits",sign:"06",name:"Bits & blades",art:"bits",detail:"Gold bits, Unibits, Milwaukee blades",groups:["Bits & Blades"]}
+    ];
     function CatPhoto({ category }) {
-      return FALLBACKS[category] || <span aria-hidden="true" style={{fontSize:22}}>⚡</span>;
+      const [failed, setFailed] = useState(false);
+      const photo=stockPhoto[category];
+      if(category.startsWith("Breakers"))return <img className="cat-img" src={realBreaker} alt=""/>;
+      if(category==="Bits & Blades")return <img className="cat-img" src={bitsBay} alt=""/>;
+      if (failed || !photo) return FALLBACKS[category] || null;
+      return <img className="cat-img" src={"../review-style/field-art/bin-"+photo+".webp"} alt="" onError={()=>setFailed(true)} />;
+    }
+    function SupplyHouse({aisle,onAisle,quantities,total,onPreview,onExport}) {
+      return <section className="supply-house" aria-label="Materials shelves">
+        <header className="supply-heading">
+          <div><small>FAN GUYS / SUPPLY HOUSE</small><h1>Pull it off the shelf.</h1><p>Pick a bay, check the part, and add it to your job cart.</p></div>
+          <div className="supply-tally"><b>{total}</b><span>line items</span></div>
+        </header>
+        <div className="rack">
+          {[...aisles].sort((a,b)=>a.sign.localeCompare(b.sign)).map(a=>{
+            const qty=MATERIALS.filter(c=>a.groups.includes(c.category)).flatMap(c=>c.items).filter(i=>(quantities[norm(i).name]||0)>0).length;
+            return <button type="button" key={a.id} className={"bin bin-"+a.art} aria-pressed={aisle===a.id} onClick={()=>onAisle(aisle===a.id?"":a.id)}>
+              <span className="bin-face"><img alt="" src={a.art==="breakers"?realBreaker:a.art==="bits"?bitsBay:"../review-style/field-art/bin-"+a.art+".webp"}/><span className="bin-tag">BAY {a.sign}</span>{qty>0&&<span className="bin-qty">{qty}</span>}</span>
+              <span className="bin-label"><b>{a.name}</b><small>{a.detail}</small></span>
+            </button>;
+          })}
+        </div>
+        <div className="supply-counter">
+          <button type="button" aria-pressed={!aisle} onClick={()=>onAisle("")}>All materials</button>
+          <div><button type="button" onClick={onPreview}>Job cart · {total}</button><button type="button" className="counter-export" onClick={onExport}>Export</button></div>
+        </div>
+      </section>;
+    }
+
+    const refurbSource=item=>item.refurbished?window.FGRefurbSources?.[item.mpn]:null;
+    function ProductArt({item,category}){
+      const ref=existingStockRefs[item.name]||item;
+      const vendor=window.FGRefurbSources?.[ref.mpn];
+      const example=productOptions(item).find(x=>x.image||window.FGMaterialPhotos?.[x.mpn]);
+      const exact=refurbSource(item)?.image||ref.image||window.FGMaterialPhotos?.[ref.mpn]||vendor?.image;
+      const url=exact||example?.image||window.FGMaterialPhotos?.[example?.mpn];
+      const [failed,setFailed]=useState(false);
+      if(url&&!failed)return <figure className="product-art exact"><img src={url} alt={`Catalog photo for ${exact?ref.maker:example?.maker} ${exact?ref.mpn:example?.mpn}`} loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/><figcaption>{item.refurbished?(refurbSource(item)?.image?"SuperBreakers listing photo":"Catalog reference · not this unit"):exact?"Catalog photo":`Example: ${example.maker} ${example.mpn}`}</figcaption></figure>;
+      if(category.startsWith("Breakers"))return <figure className="product-art exact"><img src={realBreaker} alt="Eaton BAB3030H three-pole breaker catalog photo" loading="lazy"/><figcaption>Example: Eaton BAB3030H · not this model</figcaption></figure>;
+      return <figure className="product-art"><div><CatPhoto category={category}/></div><figcaption>Illustration · not an exact product photo</figcaption></figure>;
+    }
+    function ConfigCard({item,category,quantities,onDetail}){
+      const options=item.config.options;
+      const sample=options.flatMap(o=>o.references||[]).find(r=>r.image||window.FGMaterialPhotos?.[r.mpn]);
+      const picked=options.reduce((n,o)=>n+(quantities[o.name]>0?1:0),0);
+      return <article className="shop-card config-card">
+        <button className="shop-art-button" aria-label={"Configure "+item.name} onClick={()=>onDetail({item,category})}><ProductArt item={sample||item} category={category}/></button>
+        <div className="shop-card-copy"><small className="shop-card-tag">Shop by specification</small><h4>{item.name}</h4>
+        <div className="shop-card-spec">{item.config.prefs.subtitle||item.config.fields.map(x=>x[1]).join(" · ")}{picked?" · "+picked+" in cart":""}</div>
+        <button className="shop-add" type="button" onClick={()=>onDetail({item,category})}>Choose options</button></div>
+      </article>;
+    }
+    function ShopCard({item,category,quantities,onAdd,onDetail}){
+      const grouped=fittingFamilies.has(item.name);
+      const versions=productOptions(item);
+      const brands=[...new Set(versions.map(o=>o.maker))];
+      const ref=existingStockRefs[item.name]||item,key=catalogKey(item),qty=quantities[key]||0;
+      const heading=item.countUnit?item.name:item.mpn?item.maker+" "+item.mpn:grouped?fittingTitle(item):item.name;
+      const unit=item.pack>1?"packs":item.emtFt?"10-ft sticks":item.byFt?"feet":item.stockUnit?(qty===1?item.stockUnit:item.stockUnit+(item.stockUnit.endsWith("box")?"es":"s")):"units";
+      const hasOptions=Boolean(storeOptions[item.name]?.length);
+      const label=grouped?(metalAisles.has(category)?"Fitting":"Stock item"):hasOptions?"Field quantity":item.refurbished?"Refurbished":item.legacy?"Legacy":!ref.mpn?"By specification":item.mpn?"Catalog part":"Catalog match";
+      return <article className="shop-card">
+        <button type="button" className="shop-art-button" aria-label={"Details for "+heading+(item.refurbished?" refurbished":"")} onClick={()=>onDetail({item,category})}><ProductArt item={item} category={category}/></button>
+        <div className="shop-card-copy">
+          <small className="shop-card-tag">{label}</small>
+          <h4>{heading}</h4>
+          <div className="shop-card-spec">{grouped?brands.join(" · "):hasOptions?`${storeOptions[item.name].length} store option${storeOptions[item.name].length===1?"":"s"} · tap photo to compare`:ref.spec||unitHint(item)||"Pick the style or brand on the job label."}</div>
+          {ref.mpn&&!item.mpn&&!hasOptions&&!grouped&&<span className="shop-card-spec">{ref.maker} · {ref.mpn}</span>}
+          {grouped?<button type="button" className="shop-add" onClick={()=>onDetail({item,category})}>See {versions.length} part number{versions.length===1?"":"s"}</button>:<button type="button" className="shop-add" aria-label={"Add "+(ref.mpn||item.name)+(item.refurbished?" refurbished":"")+" to cart"} onClick={()=>onAdd(key)}>{qty?`${qty} ${qty===1&&item.pack>1?"pack":unit} in cart · +`:item.pack>1?"Add 1 pack":hasOptions?"Add field quantity":"Add to job cart"}</button>}
+          {!item.refurbished&&category.startsWith("Breakers")&&<button type="button" className="shop-secondary" onClick={()=>onAdd(refurbKey(item.name))}>Add refurbished{quantities[refurbKey(item.name)]>0?" · "+quantities[refurbKey(item.name)]+" in cart":""}</button>}
+        </div>
+      </article>;
+    }
+    function ShopDetail({item,category,onClose,onAdd,search}){
+      const ref=existingStockRefs[item.name]||item;
+      const supplier=refurbSource(item);
+      const grouped=fittingFamilies.has(item.name);
+      const hasFieldChoice=!grouped||catalogKey(item)===item.name;
+      const options=productOptions(item);
+      const styles=[...new Set(options.map(o=>grouped?fittingStyle(o):""))];
+      const dlg=React.useRef(null);
+      useEffect(()=>{dlg.current?.showModal();},[]);
+      return <dialog className="shop-detail" ref={dlg} onCancel={e=>{e.preventDefault();onClose();}}>
+        <button className="shop-detail-close" type="button" onClick={onClose} aria-label="Close product details">×</button>
+        <ProductArt item={item} category={category}/>
+        <small>{category}</small><h2>{item.countUnit?item.name:item.mpn?item.maker+" "+item.mpn:grouped?fittingTitle(item):item.name}</h2>
+        {item.refurbished&&<p className="part-legacy">Refurbished</p>}
+        {ref.mpn&&!grouped&&<p><b>{item.mpn?"Part number":"Catalog example"}</b> {ref.maker} · {ref.mpn}</p>}
+        <p>{grouped?(hasFieldChoice?"Choose a manufacturer and part number, or add a field quantity without picking a brand.":"Manufacturer and part number"):options.length?"Add the generic field quantity, or pick a specific product below.":ref.spec||"This is a generic stock item. A maker-specific SKU hasn’t been confirmed."}</p>
+        {options.length>0&&styles.map(style=><section className="fitting-style" key={style}>
+          {style&&<h3>{style}</h3>}
+          <ul className="retail-options">{options.filter(o=>!grouped||fittingStyle(o)===style).map(o=><li key={o.name} data-match={Boolean(search?.trim()&&matchStock(o,search))}>
+            {grouped&&(o.image||window.FGMaterialPhotos?.[o.mpn])&&<img className="variant-photo" src={o.image||window.FGMaterialPhotos[o.mpn]} alt={o.maker+" "+o.mpn} loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}}/>}
+            <div className="variant-copy"><a href={o.url} target="_blank" rel="noopener noreferrer">{o.maker} · {o.mpn}</a>
+            <div>{o.spec}</div>
+            <button type="button" className="shop-secondary" aria-label={"Add "+o.mpn+" to cart"} onClick={()=>{onAdd(o.name);onClose();}}>{o.pack>1?"Add 1 pack":o.byFt?"Add 1 ft":"Add to job cart"}</button></div>
+          </li>)}</ul>
+        </section>)}
+        {item.refurbished&&<p>Use the exact nameplate and the supplier’s documentation for the refurbished unit. Catalog photos show the model, not the individual unit.</p>}
+        {supplier&&<p><a href={supplier.url} target="_blank" rel="noopener noreferrer">View recertified listing at SuperBreakers</a> <small>· {supplier.sku}</small></p>}
+        {ref.url&&!grouped&&<p><a href={ref.url} target="_blank" rel="noopener noreferrer">Supplier or manufacturer photos and specs ↗</a></p>}
+        <div className="shop-detail-actions">{hasFieldChoice&&<button className="shop-add" type="button" onClick={()=>{onAdd(catalogKey(item));onClose();}}>{item.pack>1?"Add 1 pack":grouped||options.length?"Add field quantity":"Add to job cart"}</button>}
+        {!item.refurbished&&category.startsWith("Breakers")&&<button className="shop-secondary" type="button" onClick={()=>{onAdd(refurbKey(item.name));onClose();}}>Add refurbished</button>}</div>
+      </dialog>;
     }
 
     // ── Export: plain text (only filled items) ────────────────────────────────
@@ -270,6 +1065,7 @@
         filled.forEach(i => {
           const qty = quantities[i.name];
           t += `  ${qtyDisplay(i, qty).padEnd(22)}  ${i.name}\n`;
+          if(referenceText(i))t+="    Counter reference: "+referenceText(i)+"\n";
         });
         t += "\n";
       });
@@ -289,10 +1085,10 @@
       MATERIALS.forEach(({ category, items }) => {
         const filled = items.map(norm).filter(i => (quantities[i.name]||0) > 0);
         if (!filled.length) return;
-        rows += `<tr class="cat"><td colspan="2">${htmlText(category)}</td></tr>`;
+        rows += `<tr class="cat"><td colspan="2">${category}</td></tr>`;
         filled.forEach(i => {
           const qty = quantities[i.name];
-          rows += `<tr><td>${htmlText(i.name)}</td><td class="qty">${htmlText(qtyDisplay(i, qty))}</td></tr>`;
+          rows += `<tr><td>${htmlText(i.name)}${referenceText(i)?"<br><small>Counter reference: "+htmlText(referenceText(i))+"</small>":""}</td><td class="qty">${qtyDisplay(i, qty)}</td></tr>`;
         });
       });
       const filledCustoms = customs.filter(c => c.name.trim() && c.qty > 0);
@@ -332,25 +1128,25 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
 </header>
 <table>${rows||"<tr><td colspan='2' style='padding:16px;color:#888'>No items entered.</td></tr>"}</table>
 <footer>
-  <span>Field List — Electrical Material Tracker</span>
+  <span>Fan Guys Materials</span>
   <span>Printed ${new Date().toLocaleTimeString()}</span>
 </footer>
 <\/body></html>`;
     }
 
     // ── Stepper ───────────────────────────────────────────────────────────────
-    function Stepper({ value, onChange, label="item" }) {
+    function Stepper({ value, onChange, label="custom item" }) {
       const active = (value||0) > 0;
       return (
         <div style={{display:"flex",alignItems:"center",flexShrink:0}}>
-          <button aria-label={"Remove one "+label} onClick={()=>onChange(Math.max(0,(value||0)-1))} style={{
+          <button aria-label={"Decrease "+label} onClick={()=>onChange(Math.max(0,(value||0)-1))} style={{
             width:38,height:42,border:"1.5px solid #e5e7eb",borderRight:"none",
             borderRadius:"8px 0 0 8px",background:"var(--ws-raised)",color:"var(--ws-text)",
             fontSize:20,fontWeight:700,cursor:"pointer",display:"flex",
             alignItems:"center",justifyContent:"center",
             opacity:active?1:0.35,fontFamily:"inherit",
           }}>−</button>
-          <input type="number" min="0" value={value||""} placeholder="0" aria-label={"Quantity for "+label}
+          <input type="number" min="0" value={value||""} placeholder="0"
             onChange={e=>onChange(Math.max(0,parseInt(e.target.value)||0))}
             style={{
               width:52,height:42,textAlign:"center",border:"1.5px solid #e5e7eb",
@@ -359,7 +1155,7 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
               color:active?"#1d4ed8":"var(--ws-muted)",fontWeight:active?700:400,
             }}
           />
-          <button aria-label={"Add one "+label} onClick={()=>onChange((value||0)+1)} style={{
+          <button aria-label={"Increase "+label} onClick={()=>onChange((value||0)+1)} style={{
             width:38,height:42,border:"1.5px solid",
             borderRadius:"0 8px 8px 0",
             background:active?"var(--ws-accent)":"var(--ws-raised)",
@@ -373,22 +1169,21 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
     }
 
     // ── Category Section ──────────────────────────────────────────────────────
-    function CategorySection({ category, items, quantities, onQtyChange, forceOpen }) {
-      const [open, setOpen] = useState(false);
-      useEffect(()=>{if(forceOpen)setOpen(true);},[forceOpen]);
+    function CategorySection({ category, img, items, quantities, onQtyChange, onDetail }) {
+      const [open, setOpen] = useState(true);
       const filled = items.map(norm).filter(i=>(quantities[i.name]||0)>0).length;
       return (
-        <div id={"cat-"+category.toLowerCase().replace(/[^a-z0-9]+/g,"-")} className="material-category">
+        <div style={{background:"var(--ws-panel)",borderRadius:14,marginBottom:10,overflow:"hidden",boxShadow:"0 1px 3px rgba(0,0,0,0.07)"}}>
           <button aria-expanded={open} onClick={()=>setOpen(o=>!o)} style={{
             width:"100%",background:"none",border:"none",padding:"12px 16px",
             display:"flex",alignItems:"center",gap:12,cursor:"pointer",
             borderBottom:open?"1px solid #f3f4f6":"none",
           }}>
-            <div className="cat-img-wrap"><CatPhoto category={category}/></div>
+            <div className="cat-img-wrap"><CatPhoto src={img} category={category}/></div>
             <span style={{fontSize:15,fontWeight:700,color:"var(--ws-text)",flex:1,fontFamily:"'Field Sans',Arial,sans-serif",textAlign:"left"}}>{category}</span>
             <div style={{display:"flex",alignItems:"center",gap:8,flexShrink:0}}>
               {filled>0 && (
-                <span className="material-count">
+                <span style={{fontSize:11,fontWeight:600,color:"#1d4ed8",background:"#eff6ff",borderRadius:10,padding:"2px 8px",border:"1px solid #bfdbfe",fontFamily:"'Field Sans',Arial,sans-serif"}}>
                   {filled} entered
                 </span>
               )}
@@ -398,22 +1193,24 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
 
           {open && items.map((rawItem, idx) => {
             const item = norm(rawItem);
+            if(item.config) return <div key={item.name} className="config-quick-row"><b>{item.name}</b><button type="button" className="shop-secondary" onClick={()=>onDetail({item,category})}>Choose options</button></div>;
+            const ref = existingStockRefs[item.name] || item;
             const qty = quantities[item.name] || 0;
             const swatch = getSwatch(item.name);
             const hint = unitHint(item);
             const liveLabel = qty > 0 ? qtyDisplay(item, qty) : null;
             return (
-              <div key={item.name} className={qty>0?"material-row is-filled":"material-row"} style={{
+              <div className="supply-row" data-picked={qty>0} key={item.name} style={{
                 display:"flex",alignItems:"center",justifyContent:"space-between",
                 padding:"10px 16px",gap:12,
-                background:qty>0?"var(--ws-soft)":"var(--ws-panel)",
-                borderBottom:"1px solid var(--ws-line)",
+                background:qty>0?"#eff6ff":idx%2===0?"var(--ws-panel)":"#fafafa",
+                borderBottom:"1px solid #f3f4f6",
               }}>
                 <div style={{display:"flex",flexDirection:"column",gap:2,flex:1,minWidth:0}}>
                   <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
                     {swatch && <span style={{width:11,height:11,borderRadius:"50%",background:swatch,flexShrink:0,border:"1.5px solid rgba(0,0,0,0.15)",display:"inline-block"}}/>}
-                    <span style={{fontSize:14,lineHeight:1.35,color:"var(--ws-text)",fontWeight:qty>0?700:500,fontFamily:"'Field Sans',Arial,sans-serif"}}>
-                      {item.name}
+                    <span style={{fontSize:14,lineHeight:1.35,color:qty>0?"#1e3a5f":"#374151",fontWeight:qty>0?600:400,fontFamily:"'Field Sans',Arial,sans-serif"}}>
+                      {item.mpn ? ref.maker+" · "+ref.mpn : fittingTitle(item)}
                     </span>
                     {item.name==="Caddy Box Clip M24S" && qty>0 && (
                       <span style={{fontSize:10,fontWeight:600,color:"#d97706",background:"#fffbeb",border:"1px solid #fcd34d",borderRadius:6,padding:"1px 6px",fontFamily:"'Field Sans',Arial,sans-serif"}}>
@@ -421,6 +1218,10 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
                       </span>
                     )}
                   </div>
+                  {fittingFamilies.has(item.name)&&<button type="button" className="shop-secondary fitting-list-link" onClick={()=>onDetail({item,category})}>See {productOptions(item).length} part numbers</button>}
+                  {ref.spec && !fittingFamilies.has(item.name) && <span className="part-spec">{ref.spec}</span>}
+                  {item.legacy && <small className="part-legacy">Legacy · verify exact label</small>}
+                  {ref.url && !fittingFamilies.has(item.name) && <a className="part-ref" href={ref.url} target="_blank" rel="noopener noreferrer" aria-label={"Source for "+ref.mpn}>{item.mpn ? "Catalog spec ↗" : ref.mpn+" · Catalog spec ↗"}</a>}
                   {hint && (
                     <span style={{fontSize:10,color:"var(--ws-muted)",paddingLeft:swatch?19:0,fontFamily:"'Field Sans',Arial,sans-serif"}}>
                       {liveLabel ? `→ ${liveLabel}` : hint}
@@ -436,7 +1237,7 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
     }
 
     // ── Preview Modal (filled items only) ─────────────────────────────────────
-    function PreviewModal({ onClose, onExport, jobName, jobLocation, quantities, customs }) {
+    function PreviewModal({ onClose, onExport, jobName, jobLocation, quantities, customs, setQty, removeCustom, updateCustom }) {
       const filledCats = MATERIALS.map(({ category, img, items }) => ({
         category, img,
         rows: items.map(norm).filter(i => (quantities[i.name]||0) > 0),
@@ -448,14 +1249,14 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
         <div onClick={onClose} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.5)",zIndex:2200,display:"flex",alignItems:"flex-end",justifyContent:"center"}}>
           <div onClick={e=>e.stopPropagation()} style={{background:"var(--ws-panel)",borderRadius:"20px 20px 0 0",width:"100%",maxWidth:920,maxHeight:"85dvh",display:"flex",flexDirection:"column",paddingTop:12}}>
             <div style={{width:36,height:4,background:"var(--ws-line)",borderRadius:2,margin:"0 auto 12px"}}/>
-            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"0 20px 12px",borderBottom:"1px solid var(--ws-line)",flexShrink:0}}>
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"0 20px 12px",borderBottom:"1px solid #f3f4f6",flexShrink:0}}>
               <div>
-                <h2 style={{fontSize:20,fontWeight:800,color:"var(--ws-text)",fontFamily:"'Field Sans',Arial,sans-serif"}}>Preview</h2>
+                <h2 style={{fontSize:20,fontWeight:800,color:"var(--ws-text)",fontFamily:"'Field Sans',Arial,sans-serif"}}>Job cart</h2>
                 <div style={{fontSize:12,color:"var(--ws-muted)",fontFamily:"'Field Sans',Arial,sans-serif"}}>{totalItems} item{totalItems!==1?"s":""} selected</div>
               </div>
               <button onClick={onClose} style={{background:"none",border:"none",fontSize:22,color:"var(--ws-muted)",cursor:"pointer",padding:4}}>✕</button>
             </div>
-            <div style={{padding:"10px 20px",borderBottom:"1px solid var(--ws-line)",flexShrink:0}}>
+            <div style={{padding:"10px 20px",borderBottom:"1px solid #f3f4f6",flexShrink:0}}>
               <div style={{display:"flex",gap:16,flexWrap:"wrap",fontSize:13,color:"var(--ws-muted)",fontFamily:"'Field Sans',Arial,sans-serif"}}>
                 <span><strong style={{color:"var(--ws-text)"}}>Job:</strong> {jobName||"—"}</span>
                 <span><strong style={{color:"var(--ws-text)"}}>Loc:</strong> {jobLocation||"—"}</span>
@@ -472,7 +1273,7 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
               {filledCats.map(({ category, img, rows }) => (
                 <div key={category} style={{marginBottom:16}}>
                   <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}>
-                    <div style={{width:20,height:20,borderRadius:5,overflow:"hidden",flexShrink:0,background:"var(--ws-raised)",display:"flex",alignItems:"center",justifyContent:"center"}}>
+                    <div style={{width:20,height:20,borderRadius:5,overflow:"hidden",flexShrink:0,background:"#f1f5f9",display:"flex",alignItems:"center",justifyContent:"center"}}>
                       <CatPhoto src={img} category={category}/>
                     </div>
                     <div style={{fontSize:10,fontWeight:700,letterSpacing:1.5,color:"var(--ws-muted)",textTransform:"uppercase",fontFamily:"'Field Sans',Arial,sans-serif"}}>{category}</div>
@@ -481,14 +1282,13 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
                     const qty = quantities[item.name];
                     const swatch = getSwatch(item.name);
                     return (
-                      <div key={item.name} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"6px 0",borderBottom:"1px solid var(--ws-line)"}}>
+                      <div key={item.name} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"6px 0",borderBottom:"1px solid #f3f4f6"}}>
                         <div style={{display:"flex",alignItems:"center",gap:7}}>
                           {swatch && <span style={{width:9,height:9,borderRadius:"50%",background:swatch,flexShrink:0,border:"1.5px solid rgba(0,0,0,0.1)",display:"inline-block"}}/>}
-                          <span style={{fontSize:13,color:"var(--ws-text)",fontFamily:"'Field Sans',Arial,sans-serif"}}>{item.name}</span>
+                          <span style={{fontSize:13,color:"var(--ws-text)",fontFamily:"'Field Sans',Arial,sans-serif"}}>{item.name}{(item.configRow||item.pack>1||item.byFt||item.emtFt||item.stockFt)&&<small style={{display:"block"}}>{qtyDisplay(item,qty)}</small>}{referenceText(item)&&<small style={{display:"block"}}>Counter reference: {referenceText(item)}</small>}</span>
                         </div>
-                        <span style={{fontSize:13,fontWeight:700,color:"var(--ws-accent)",textAlign:"right",fontFamily:"'Field Sans',Arial,sans-serif",flexShrink:0,paddingLeft:12}}>
-                          {qtyDisplay(item, qty)}
-                        </span>
+                        <div className="cart-edit"><Stepper label={item.name} value={qty} onChange={v=>setQty(item.name,v)}/>
+                          <button type="button" className="shop-secondary" aria-label={"Remove "+item.name+" from cart"} onClick={()=>setQty(item.name,0)}>Remove</button></div>
                       </div>
                     );
                   })}
@@ -498,16 +1298,17 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
                 <div style={{marginBottom:16}}>
                   <div style={{fontSize:10,fontWeight:700,letterSpacing:1.5,color:"var(--ws-muted)",textTransform:"uppercase",marginBottom:6,fontFamily:"'Field Sans',Arial,sans-serif"}}>Custom Items</div>
                   {filledCustoms.map(c => (
-                    <div key={c.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"6px 0",borderBottom:"1px solid var(--ws-line)"}}>
-                      <span style={{fontSize:13,color:"var(--ws-text)",fontFamily:"'Field Sans',Arial,sans-serif"}}>{c.name}</span>
-                      <span style={{fontSize:13,fontWeight:700,color:"var(--ws-accent)",fontFamily:"'Field Sans',Arial,sans-serif"}}>{c.qty}</span>
+                    <div key={c.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"6px 0",borderBottom:"1px solid #f3f4f6"}}>
+                      <span style={{fontSize:13,color:"#1e3a5f",fontFamily:"'Field Sans',Arial,sans-serif"}}>{c.name}</span>
+                      <div className="cart-edit"><Stepper label={c.name} value={c.qty} onChange={v=>updateCustom(c.id,"qty",v)}/>
+                      <button type="button" className="shop-secondary" onClick={()=>removeCustom(c.id)}>Remove</button></div>
                     </div>
                   ))}
                 </div>
               )}
             </div>
 
-            <div style={{padding:"12px 20px 20px",borderTop:"1px solid var(--ws-line)",display:"flex",gap:10,flexShrink:0}}>
+            <div style={{padding:"12px 20px 20px",borderTop:"1px solid #e5e7eb",display:"flex",gap:10,flexShrink:0}}>
               <button onClick={onClose} style={{flex:1,background:"var(--ws-bg)",border:"none",borderRadius:10,padding:"13px",fontSize:15,fontWeight:600,color:"var(--ws-muted)",cursor:"pointer",fontFamily:"'Field Sans',Arial,sans-serif"}}>Close</button>
               <button onClick={onExport} style={{flex:2,background:"var(--ws-accent)",border:"none",borderRadius:10,padding:"13px",fontSize:15,fontWeight:700,color:"var(--ws-panel)",cursor:"pointer",fontFamily:"'Field Sans',Arial,sans-serif"}}>Export ↑</button>
             </div>
@@ -555,14 +1356,14 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
               </p>
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:10}}>
                 {tiles.map(({icon,label,sub,fn})=>(
-                  <button key={label} onClick={fn} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:3,background:"var(--ws-raised)",border:"1.5px solid var(--ws-line)",borderRadius:12,padding:"16px 12px",cursor:"pointer",fontFamily:"'Field Sans',Arial,sans-serif",textAlign:"center"}}>
+                  <button key={label} onClick={fn} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:3,background:"var(--ws-raised)",border:"1.5px solid #e5e7eb",borderRadius:12,padding:"16px 12px",cursor:"pointer",fontFamily:"'Field Sans',Arial,sans-serif",textAlign:"center"}}>
                     <span style={{fontSize:24,marginBottom:2}}>{icon}</span>
                     <span style={{fontSize:14,fontWeight:700,color:"var(--ws-text)"}}>{label}</span>
                     <span style={{fontSize:11,color:"var(--ws-muted)"}}>{sub}</span>
                   </button>
                 ))}
               </div>
-              <button onClick={pdf} style={{width:"100%",display:"flex",alignItems:"center",gap:14,background:"var(--ws-raised)",border:"1.5px solid var(--ws-line)",borderRadius:12,padding:"14px 18px",cursor:"pointer",fontFamily:"'Field Sans',Arial,sans-serif",marginBottom:10,textAlign:"left"}}>
+              <button onClick={pdf} style={{width:"100%",display:"flex",alignItems:"center",gap:14,background:"var(--ws-raised)",border:"1.5px solid #e5e7eb",borderRadius:12,padding:"14px 18px",cursor:"pointer",fontFamily:"'Field Sans',Arial,sans-serif",marginBottom:10,textAlign:"left"}}>
                 <span style={{fontSize:22}}>🖨</span>
                 <div>
                   <div style={{fontSize:14,fontWeight:700,color:"var(--ws-text)"}}>Save / Share PDF</div>
@@ -578,25 +1379,82 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
 
     // ── Main App ──────────────────────────────────────────────────────────────
     function nextMaterialQuantities(q,item,val){const next={...q,[item]:Math.max(0,Number(val)||0)};if(item==='Caddy Box Clip M24S'){const old=q['1/4" Nut']||0;if(old===0||old===(q[item]||0))next['1/4" Nut']=next[item];}return next;}
+    function surveyCartRows(cart,lines){
+      return lines.filter(line=>Number.isSafeInteger(line.qty)&&line.qty>0).map(line=>{
+        let row, alternatives=[];
+        if(line.kind==="emt"&&['1/2" EMT','3/4" EMT'].includes(line.id)){
+          row=lists("EMT Conduit").find(o=>o.name===line.id);
+          alternatives=lists("EMT Conduit").filter(o=>o.emtFt&&o.spec?.startsWith(line.id.slice(0,4)));
+        }
+        if((line.kind==="fa"||line.kind==="data")&&Array.isArray(line.id)){
+          const options=configured.get(line.kind==="fa"?"Fire Alarm Cable · 2 Conductor":"Bulk Ethernet Cable")?.options||[];
+          row=options.find(o=>o.attrs.type===line.id[0]&&o.attrs.length===line.id[1]);
+          alternatives=options.filter(o=>o.attrs.type===line.id[0]).flatMap(o=>[o,...o.references]);
+          if(line.kind==="fa"&&line.id[0]==="18/2")alternatives.push(...lists("Data / Low Voltage").filter(o=>o.name.startsWith("18 AWG FPLP")));
+          if(line.kind==="data")alternatives.push(...lists("Data / Low Voltage").filter(o=>o.name.startsWith("Cat 5/6")));
+        }
+        if(line.kind==="power"&&/^(10|12):/.test(line.id)){
+          const [gauge,color]=line.id.split(":");
+          const key="#"+gauge+" THHN 500' Stranded "+color, options=lists("#"+gauge+" THHN Wire");
+          row=options.find(o=>o.name===(exactStock[key]||key));
+          alternatives=options.filter(o=>o.name===key||o.spec?.toLowerCase().includes(color.toLowerCase()));
+        }
+        if(line.kind==="box"||line.kind==="plate"){
+          row=lists("Boxes & Covers").find(o=>o.name===line.id&&["box","cover"].includes(o.countUnit));
+          alternatives=lists("Boxes & Covers").filter(o=>o.boxSet||(line.kind==="box"?(/^4 Sq Boxes Deep$/.test(o.name)||o.mpn==="52171-1234RD"):/^4 Sq Box Covers$/.test(o.name)));
+        }
+        return {...line,name:row?.name,quantity:row?qtyDisplay(row,line.qty):line.qty,existing:!!(cart[row?.name]>0||alternatives.some(o=>o.name&&cart[o.name]>0)),reason:row?null:"Add this line manually"};
+      });
+    }
+    function applySurveyCart(cart,lines){
+      const next={...cart};
+      for(const row of surveyCartRows(cart,lines)){
+        if(row.name&&!row.existing&&!(next[row.name]>0))next[row.name]=row.qty;
+      }
+      return next;
+    }
     function App() {
       const [saved] = useState(loadSaved);
-      const [jobName, setJobName]           = useState(saved.jobName || FGTStore.current()?.name || "");
-      const [jobLocation, setJobLocation]   = useState(saved.jobLocation || [FGTStore.current()?.street,FGTStore.current()?.city,FGTStore.current()?.state].filter(Boolean).join(', '));
+      const standalone = FGTStore.standaloneMaterials;
+      const project = standalone ? null : window.FGT?.currentJob();
+      const currentName = project?.name === "Untitled job" ? "" : project?.name;
+      const currentLocation = project ? window.FGT.jobAddress(project) : "";
+      const [localJobName, setJobName]      = useState(saved.jobName || "");
+      const jobName = currentName || localJobName;
+      const [localJobLocation, setJobLocation] = useState(saved.jobLocation || "");
+      const jobLocation = currentLocation || localJobLocation;
       const [quantities, setQuantities]     = useState(saved.quantities || {});
+      useEffect(()=>{
+        const api={
+          review:lines=>surveyCartRows(quantities,lines),
+          apply:lines=>{
+            const fresh=surveyCartRows(quantities,lines).filter(r=>r.name&&!r.existing);
+            setQuantities(q=>applySurveyCart(q,fresh));
+            return fresh.length;
+          }
+        };
+        window.FGSurveyCart=api;
+        return ()=>{if(window.FGSurveyCart===api) delete window.FGSurveyCart;};
+      },[quantities]);
       const [customs, setCustoms]           = useState(Array.isArray(saved.customs) && saved.customs.length ? saved.customs : [{id:1,name:"",qty:0}]);
       // Auto-save to this phone so a reload or closed tab never wipes the list
       useEffect(() => {
-        try { FGTStore.setItem(SAVE_KEY, JSON.stringify({ jobName, jobLocation, quantities, customs })); } catch(e) {}
-      }, [jobName, jobLocation, quantities, customs]);
+        try { FGTStore.setItem(SAVE_KEY, JSON.stringify({ jobName:localJobName, jobLocation:localJobLocation, quantities, customs })); } catch(e) {}
+      }, [localJobName, localJobLocation, quantities, customs]);
+      const [shopView,setShopView]=useState("cards");
+      const [refurbOnly,setRefurbOnly]=useState(false);
+      const [detail,setDetail]=useState(null);
       const [modal, setModal]               = useState(null);
       const [filterFilled, setFilterFilled] = useState(false);
       const [search, setSearch] = useState("");
-      const [guideOpen, setGuideOpen] = useState(false);
+      const [aisle, setAisle] = useState("");
+      const activeAisle=aisles.find(a=>a.id===aisle);
 
       const BOX_CLIP = 'Caddy Box Clip M24S';
       const CLIP_NUT  = '1/4" Nut';
       const setQty=useCallback((item,val)=>setQuantities(q=>nextMaterialQuantities(q,item,val)),[]);
 
+      const addQty=useCallback((name,n=1)=>setQuantities(q=>nextMaterialQuantities(q,name,(q[name]||0)+Math.max(0,Math.floor(Number(n)||0)))),[]);
       const addCustom    = ()=>setCustoms(c=>[...c,{id:Date.now(),name:"",qty:0}]);
       const removeCustom = id=>setCustoms(c=>c.filter(i=>i.id!==id));
       const updateCustom = (id,field,val)=>setCustoms(c=>c.map(i=>i.id===id?{...i,[field]:val}:i));
@@ -605,8 +1463,8 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
         + customs.filter(c=>c.name.trim()&&c.qty>0).length;
 
       const clearAll = ()=>{
-        if(window.confirm("Clear all material quantities and custom items for this project? Job details stay.")){
-          setQuantities({});setCustoms([{id:1,name:"",qty:0}]);
+        if(window.confirm("Clear this materials list? Project details will stay.")){
+          setQuantities({});setCustoms([{id:1,name:"",qty:0}]);setJobName("");setJobLocation("");
         }
       };
 
@@ -615,75 +1473,83 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
       const labelStyle = {display:"block",fontSize:11,fontWeight:600,color:"var(--ws-muted)",marginBottom:5,fontFamily:"'Field Sans',Arial,sans-serif"};
 
       return (
-        <div className="materials-app">
+        <div style={{minHeight:"100vh",background:"var(--ws-bg)",maxWidth:920,margin:"0 auto"}}>
 
           {/* Header */}
-          <header className="material-hero">
-            <div className="material-eyebrow">FIELD TAKEOFF <span>·</span> SAVED ON THIS DEVICE</div>
-            <div className="material-hero-main"><div><h1>Field List</h1><p>Count what you need. Review before you share.</p></div><button className="material-review" onClick={()=>setModal('preview')}><b>{totalFilled}</b><span>items<br/>selected</span><span aria-hidden="true">↗</span></button></div>
+          <header style={{background:"var(--ws-text)",padding:"14px 20px",position:"sticky",top:0,zIndex:50,display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+            <div>
+              <div style={{display:"flex",alignItems:"center",gap:8}}>
+                <img src="../shared/mark.png" alt="" style={{width:30,height:30,borderRadius:8}}/>
+                <span style={{fontSize:20,fontWeight:800,color:"var(--ws-panel)",letterSpacing:-0.5,fontFamily:"'Field Sans',Arial,sans-serif"}}>Materials</span>
+              </div>
+              <div style={{fontSize:11,color:"var(--ws-muted)",letterSpacing:0.5,marginTop:1,fontFamily:"'Field Sans',Arial,sans-serif"}}>Electrical · Mounting · Fasteners</div>
+            </div>
+            <button className="job-cart-btn" type="button" onClick={()=>setModal("preview")}>Job cart <b>{totalFilled}</b></button>
           </header>
 
-          <div className="material-content">
+          <div style={{padding:"14px 12px"}}>
 
-            <section className="material-tip">
-              <div className="material-tip-heading"><div><span>QUICK GUIDE</span><strong>A takeoff in three moves</strong></div><button onClick={()=>setGuideOpen(v=>!v)} aria-expanded={guideOpen}>{guideOpen?'Hide guide':'See how ↗'}</button></div>
-              {guideOpen && <div className="material-guide-grid">
-                <div className="material-guide-card"><svg viewBox="0 0 140 60" aria-hidden="true"><rect x="14" y="9" width="112" height="42" rx="6" fill="none" stroke="currentColor" strokeWidth="2"/><path d="M27 22h42M27 32h66M27 42h48" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/><circle cx="108" cy="30" r="9" fill="none" stroke="currentColor" strokeWidth="2"/></svg><b>1 · Find</b><p>Search a material or tap a category. Your saved quantities stay put when you filter.</p></div>
-                <div className="material-guide-card"><svg viewBox="0 0 140 60" aria-hidden="true"><rect x="16" y="12" width="32" height="34" rx="5" fill="none" stroke="currentColor" strokeWidth="2"/><rect x="54" y="12" width="32" height="34" rx="5" fill="none" stroke="currentColor" strokeWidth="2"/><rect x="92" y="12" width="32" height="34" rx="5" fill="none" stroke="currentColor" strokeWidth="2"/><path d="M27 29h10M64 29h12M70 23v12M102 29h12M108 23v12" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/></svg><b>2 · Count</b><p>Use + / − or enter a number. EMT is counted in 10 ft sticks; flex and rod are entered in feet.</p></div>
-                <div className="material-guide-card"><svg viewBox="0 0 140 60" aria-hidden="true"><path d="M37 9h52l14 14v29H37z" fill="none" stroke="currentColor" strokeWidth="2"/><path d="M89 9v14h14M50 34h40M50 43h28" stroke="currentColor" strokeWidth="2"/><path d="M112 34l9 9m0 0l-9 9m9-9H85" fill="none" stroke="currentColor" strokeWidth="2"/></svg><b>3 · Review</b><p>Preview shows counted items only. Export a PDF or use the iPhone share sheet.</p></div>
-              </div>}
-            </section>
+            <SupplyHouse aisle={aisle} onAisle={id=>{setAisle(id);setSearch("");setFilterFilled(false);setRefurbOnly(false);}} quantities={quantities} total={totalFilled} onPreview={()=>setModal("preview")} onExport={()=>setModal("export")} />
 
-            {/* Job Info */}
-            <details className="material-job"><summary><span>Job details <small>{jobName||'Add a job name'}</small></span><span aria-hidden="true">⌄</span></summary>
-              <div style={{padding:"12px 16px 16px",display:"flex",flexDirection:"column",gap:10}}>
-                <div>
-                  <label style={labelStyle}>Job Name</label>
-                  <input style={inputStyle} placeholder="e.g. Westside Office Build-Out" value={jobName} onChange={e=>setJobName(e.target.value)}/>
-                </div>
-                <div>
-                  <label style={labelStyle}>Location / Address</label>
-                  <input style={inputStyle} placeholder="e.g. 123 Main St, Suite 400" value={jobLocation} onChange={e=>setJobLocation(e.target.value)}/>
-                </div>
-              </div></details>
+            <div className="shop-toolbar" aria-label="Materials list mode">
+              {standalone?<><a className="shop-secondary" href="../#materials-jobs">Open a project list</a><a className="shop-secondary" href="../#materials-new-job">Create a project</a></>:<a className="shop-secondary" href="?standalone=1">Use a list without a project</a>}
+            </div>
+            {standalone&&<details className="materials-job"><summary>Optional list details</summary><div>
+              <label>List name <input style={inputStyle} value={localJobName} onChange={e=>setLocalJobName(e.target.value)} placeholder="e.g. Supply house run"/></label>
+              <label>Location <input style={inputStyle} value={localJobLocation} onChange={e=>setLocalJobLocation(e.target.value)} placeholder="Optional"/></label>
+              <small>This list saves on this device, separately from project carts.</small>
+            </div></details>}
+            {!standalone&&(jobName||jobLocation) && <details className="materials-job"><summary>Project details</summary>
+              <div>{jobName && <strong>{jobName}</strong>}{jobLocation && <span>{jobLocation}</span>}<a href="../#materials-edit-job">Edit project ↗</a><a href="../#materials-new-job">New project ↗</a></div>
+            </details>}
 
             {/* Search */}
-            <div className="material-search" style={{position:"relative",marginBottom:10}}>
+            <div style={{position:"relative",marginBottom:10}}>
               <span style={{position:"absolute",left:13,top:"50%",transform:"translateY(-50%)",fontSize:16,color:"var(--ws-muted)",pointerEvents:"none"}}>🔍</span>
               <input
                 style={{display:"block",width:"100%",border:"1.5px solid #e5e7eb",borderRadius:10,fontSize:15,color:"var(--ws-text)",padding:"11px 12px 11px 40px",fontFamily:"'Field Sans',Arial,sans-serif",outline:"none",background:"var(--ws-panel)",boxSizing:"border-box"}}
-                placeholder="Search materials…"
+                aria-label="Search all materials"
+                placeholder="Search materials or part number…"
                 value={search}
-                onChange={e=>setSearch(e.target.value)}
+                onChange={e=>{setSearch(e.target.value);if(e.target.value.trim()){setAisle("");if(!/refurb|recondition/i.test(e.target.value))setRefurbOnly(false);else setRefurbOnly(true);}}}
               />
               {search && (
                 <button onClick={()=>setSearch("")} style={{position:"absolute",right:12,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",color:"var(--ws-muted)",fontSize:18,cursor:"pointer",lineHeight:1,padding:0}}>✕</button>
               )}
             </div>
 
+            <div className="shop-toolbar" aria-label="Catalog filters">
+              <button type="button" aria-pressed={shopView==="cards"} onClick={()=>setShopView("cards")}>Product cards</button>
+              <button type="button" aria-pressed={shopView==="list"} onClick={()=>setShopView("list")}>Quick list</button>
+              <button type="button" aria-pressed={refurbOnly} onClick={()=>{setAisle("breakers");setFilterFilled(false);setRefurbOnly(v=>!v);}}>Refurbished breakers</button>
+            </div>
             {/* Toolbar */}
             <div style={{display:"flex",gap:8,marginBottom:10}}>
-              <button className={filterFilled?'material-filter active':'material-filter'} onClick={()=>setFilterFilled(v=>!v)}>
-                {filterFilled?"✓ Counted items":"All materials"}
+              <button onClick={()=>{setAisle("");setRefurbOnly(false);setFilterFilled(v=>!v);}} style={{flex:1,background:filterFilled?"#eff6ff":"var(--ws-panel)",border:filterFilled?"1.5px solid #bfdbfe":"1.5px solid #e5e7eb",color:filterFilled?"#1d4ed8":"var(--ws-muted)",borderRadius:8,padding:"10px 12px",fontSize:13,fontWeight:600,cursor:"pointer",fontFamily:"'Field Sans',Arial,sans-serif"}}>
+                {filterFilled?"● Filled only":"○ All items"}
               </button>
-              <button className="material-clear" onClick={clearAll}>Clear list</button>
+              <button onClick={clearAll} style={{flex:1,background:"var(--ws-panel)",border:"1.5px solid #e5e7eb",color:"var(--ws-muted)",borderRadius:8,padding:"10px 12px",fontSize:13,fontWeight:600,cursor:"pointer",fontFamily:"'Field Sans',Arial,sans-serif"}}>✕ Clear all</button>
             </div>
 
-            {!search && !filterFilled && <nav className="material-jumps" aria-label="Material categories">{MATERIALS.map(({category})=><a key={category} href={'#cat-'+category.toLowerCase().replace(/[^a-z0-9]+/g,'-')}>{category}</a>)}</nav>}
-
+            <h2 className="supply-selection" id="catalog-shelf">{refurbOnly ? "Refurbished breakers" : activeAisle ? activeAisle.name : filterFilled ? "Your picked materials" : search.trim() ? "Search results" : "All materials"}</h2>
+            {activeAisle?.id==="breakers" && <aside className="breaker-reference">
+              <b>Match the panel label</b><p>Check the listed breaker type, voltage, mounting and interrupt rating. Same-family variants are candidates only. For GE TED, match the full part number and suffix. An EDB is not a replacement for EHB in an NEHB panel.</p>
+              <a href="https://www.se.com/us/en/work/support/resources-and-tools/calculators-and-online-tools/product-substitution/" target="_blank" rel="noopener noreferrer">Schneider cross-reference ↗</a>
+              <a href="https://www.eaton.com/us/en-us/catalog/electrical-circuit-protection/classified-circuit-breakers.models.html" target="_blank" rel="noopener noreferrer">Eaton classified breaker listings ↗</a>
+            </aside>}
+            {search.trim() && !MATERIALS.some(g=>(!activeAisle||activeAisle.groups.includes(g.category))&&(!refurbOnly||g.category===REFURB_CATEGORY)&&visibleMaterials(g,shopView,filterFilled,quantities,search).length) && <p className="supply-none">No stock items match. Add an item below.</p>}
             {/* Categories */}
             {MATERIALS.map(({category,img,items})=>{
-              let visible = items;
-              if (filterFilled) visible = visible.filter(i=>(quantities[norm(i).name]||0)>0);
-              if (search.trim()) {
-                const q = search.trim().toLowerCase();
-                visible = category.toLowerCase().includes(q)?visible:visible.filter(i=>norm(i).name.toLowerCase().includes(q));
-              }
+              if(activeAisle&&!activeAisle.groups.includes(category))return null;
+              if(refurbOnly&&category!==REFURB_CATEGORY)return null;
+              if(!refurbOnly&&!filterFilled&&category===REFURB_CATEGORY)return null;
+              const visible=visibleMaterials({category,items},shopView,filterFilled,quantities,search);
               if (visible.length===0) return null;
-              return <CategorySection key={category} category={category} items={visible} forceOpen={!!search.trim()||filterFilled} quantities={quantities} onQtyChange={setQty}/>;
+              if(shopView==="list")return <CategorySection key={category} category={category} img={img} items={visible} quantities={quantities} onQtyChange={setQty} onDetail={setDetail}/>;
+              return <section key={category} className="shop-shelf"><h3>{category}</h3><div className="shop-grid">
+                {visible.map(raw=>raw.config?<ConfigCard key={raw.name} item={raw} category={category} quantities={quantities} onDetail={setDetail}/>:<ShopCard key={norm(raw).name} item={norm(raw)} category={category} quantities={quantities} onAdd={addQty} onDetail={setDetail}/>)}
+              </div></section>;
             })}
-            {filterFilled && totalFilled===0 && <p className="material-empty">No items counted yet. Switch to All materials to start.</p>}
-            {search && !MATERIALS.some(({category,items})=>category.toLowerCase().includes(search.trim().toLowerCase())||items.some(i=>norm(i).name.toLowerCase().includes(search.trim().toLowerCase()))) && <p className="material-empty">No catalog matches. Add it under Custom Items below.</p>}
 
             {/* Custom Items */}
             <div style={{background:"var(--ws-panel)",borderRadius:14,marginBottom:10,overflow:"hidden",boxShadow:"0 1px 3px rgba(0,0,0,0.07)"}}>
@@ -695,7 +1561,7 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
                       <label style={labelStyle}>Item {idx+1}</label>
                       <input style={inputStyle} placeholder="Describe the material…" value={item.name} onChange={e=>updateCustom(item.id,"name",e.target.value)}/>
                     </div>
-                    <Stepper label={item.name||"custom item"} value={item.qty} onChange={v=>updateCustom(item.id,"qty",v)}/>
+                    <Stepper value={item.qty} onChange={v=>updateCustom(item.id,"qty",v)}/>
                     {customs.length>1 && (
                       <button onClick={()=>removeCustom(item.id)} style={{background:"none",border:"none",color:"var(--ws-line)",fontSize:18,cursor:"pointer",paddingBottom:8}}>✕</button>
                     )}
@@ -709,12 +1575,13 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
 
             {/* Actions */}
             <div style={{display:"flex",gap:10,marginTop:4,paddingBottom:48}}>
-              <button onClick={()=>setModal("preview")} style={{flex:1,background:"var(--ws-panel)",border:"1.5px solid #e5e7eb",color:"var(--ws-text)",borderRadius:12,padding:"14px",fontSize:15,fontWeight:700,cursor:"pointer",fontFamily:"'Field Sans',Arial,sans-serif"}}>📋 Preview</button>
+              <button onClick={()=>setModal("preview")} style={{flex:1,background:"var(--ws-panel)",border:"1.5px solid #e5e7eb",color:"var(--ws-text)",borderRadius:12,padding:"14px",fontSize:15,fontWeight:700,cursor:"pointer",fontFamily:"'Field Sans',Arial,sans-serif"}}>Job cart</button>
               <button onClick={()=>setModal("export")}  style={{flex:2,background:"var(--ws-accent)",border:"none",color:"var(--ws-panel)",borderRadius:12,padding:"14px",fontSize:15,fontWeight:700,cursor:"pointer",fontFamily:"'Field Sans',Arial,sans-serif"}}>⬆ Export</button>
             </div>
           </div>
 
-          {modal==="preview" && <PreviewModal {...shared} onClose={()=>setModal(null)} onExport={()=>setModal("export")}/>}
+          {detail && (detail.item.config?<ConfigDialog config={detail.item.config} search={search} onClose={()=>setDetail(null)} onAdd={addQty}/>:<ShopDetail {...detail} search={search} onClose={()=>setDetail(null)} onAdd={addQty}/>)}
+          {modal==="preview" && <PreviewModal {...shared} setQty={setQty} removeCustom={removeCustom} updateCustom={updateCustom} onClose={()=>setModal(null)} onExport={()=>setModal("export")}/>}
           {modal==="export"  && <ExportSheet  {...shared} onClose={()=>setModal(null)}/>}
         </div>
       );
@@ -722,5 +1589,5 @@ footer{margin-top:16px;border-top:1px solid #ccc;padding-top:8px;font-size:8pt;c
 
     ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
   </script>
-</body>
+<script src="../review-style/field-pass.js" defer></script></body>
 </html>

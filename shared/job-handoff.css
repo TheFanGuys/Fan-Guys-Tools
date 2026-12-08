@@ -1,0 +1,7 @@
+
+.job-handoff{margin:12px auto;padding:13px;max-width:960px;background:var(--ws-panel);color:var(--ws-text);border:1px solid var(--ws-line);border-left:3px solid var(--ws-accent);border-radius:9px;font:14px/1.45 'Field Sans',system-ui,sans-serif}
+.job-handoff h2{font-size:18px;color:var(--ws-text);margin:0 0 6px}.job-handoff p{margin:6px 0;color:var(--ws-muted)}.job-handoff summary{cursor:pointer;color:var(--ws-text)}
+.job-handoff a{display:inline-block;color:var(--ws-accent);padding:5px 0}.job-handoff button{background:var(--ws-accent);color:#24180d;border:0;border-radius:6px;font-weight:750;padding:9px 13px;margin:8px 0 3px}
+.handoff-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:7px 0}.handoff-fields label{font-size:12px;display:block;color:var(--ws-muted)}
+.handoff-fields input,.handoff-fields select{width:100%;box-sizing:border-box;background:var(--ws-raised);color:var(--ws-text);border:1px solid var(--ws-line);border-radius:5px;padding:7px;min-height:40px;font-size:16px}
+.handoff-colors{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;border:1px solid var(--ws-line);border-radius:6px;padding:8px}.handoff-colors label{display:flex;align-items:center;gap:4px}.handoff-colors input[type=checkbox],.takeoff-review input{width:18px;height:18px;min-height:0;accent-color:var(--ws-accent);flex:none}.takeoff-review{margin-top:8px}.takeoff-review label{display:flex;align-items:flex-start;gap:9px;padding:7px 0;border-bottom:1px solid var(--ws-line)}.job-handoff button:disabled{opacity:.55}

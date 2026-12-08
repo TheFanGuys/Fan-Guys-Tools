@@ -39,6 +39,7 @@ canvas{position:absolute; inset:0; width:100%; height:100%; touch-action:none; d
 #scopeCard{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:9px 12px; backdrop-filter:blur(8px);}
 #scopeHead{display:flex; align-items:center; gap:8px; font-weight:700; font-size:13px;}
 #scopeHead .chev{margin-left:auto; color:var(--muted); transition:transform .15s; font-size:12px;}
+#printReference[hidden],#scopeSurvey[hidden]{display:none}#printReference{margin-left:8px;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--text)}#scopeSurvey{color:var(--text)}#scope.closed #scopeSurvey{display:none}
 #scope.closed .chev{transform:rotate(180deg);} #scope.closed #scopeBody{display:none;}
 #scopeBody{margin-top:8px; display:flex; flex-wrap:wrap; gap:6px;}
 .pill{font-size:12px; padding:4px 9px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); display:flex; align-items:center; gap:6px; font-weight:600;}
@@ -179,9 +180,9 @@ textarea.inp{height:84px; padding:10px 12px; resize:vertical; line-height:1.35; 
   #printArea td,#printArea th{border:1px solid #ccc; padding:5px 6px; text-align:left; vertical-align:top;}
 }
 </style>
-<link rel="stylesheet" href="../shared/workspace.css">
+<link rel="stylesheet" href="../shared/layout-workspace.css">
 
-<script src="../shared/workspace.js" defer></script>
+<script src="../shared/layout-workspace.js" defer></script>
 <link rel="stylesheet" href="../shared/rebrand.css">
 <style>
 /* ---- start flow (new / open project, details, how to build) ---- */
@@ -288,8 +289,8 @@ body.shared .bar .job .name::after{content:""}
 
 <div id="scope" class="closed">
   <div id="scopeCard">
-    <div id="scopeHead"><span>Scope</span><span id="scopeQuick"></span><span class="chev">▲</span></div>
-    <div id="scopeBody"></div>
+    <div id="scopeHead"><span>Scope</span><span id="scopeQuick"></span><button type="button" id="printReference" hidden>Original print</button><span class="chev">▲</span></div>
+    <div id="scopeBody"></div><a id="scopeSurvey" hidden href="../survey/">Review takeoff in Survey</a>
   </div>
 </div>
 
@@ -1042,7 +1043,8 @@ const THEMES={
 let TH=THEMES.dark, themeMode="dark";
 addEventListener("fgt-theme-change",e=>applyTheme(e.detail));
 function applyTheme(mode){themeMode=(mode==="light")?"light":"dark";TH=THEMES[themeMode];document.documentElement.dataset.theme=themeMode;FGTStore.setItem("fgt-theme",JSON.stringify(themeMode));document.body.classList.toggle("light",themeMode==="light");try{FGTStore.setItem("lp_theme",themeMode);}catch(e){}if(typeof render==="function")render();}
-function render(){syncUnderFan();syncTaps();if(persistenceReady&&!VIEWONLY)scheduleSave();try{drawScene(ctx, view, FAN_R*DPR, DPR, true);if(calibration?.points.length){ctx.save();ctx.strokeStyle="#ff7a1a";ctx.fillStyle="#fff";ctx.lineWidth=3*DPR;const points=calibration.points.map(p=>w2s(...p));if(points.length===2){ctx.beginPath();ctx.moveTo(points[0][0]*DPR,points[0][1]*DPR);ctx.lineTo(points[1][0]*DPR,points[1][1]*DPR);ctx.stroke();}for(const [x,y] of points){ctx.beginPath();ctx.arc(x*DPR,y*DPR,8*DPR,0,7);ctx.fill();ctx.stroke();}ctx.restore();}}catch(e){console.error("render error:",e);} try{updateColReadout();}catch(e){}try{updateModeBar();}catch(e){}}
+let originalPrintOnly=false;
+function render(){const sw=document.getElementById("printReference");sw.hidden=!S.bg||VIEWONLY;if(!S.bg)originalPrintOnly=false;sw.textContent=originalPrintOnly?"Fan Guys Layout":"Original print";sw.setAttribute("aria-pressed",String(originalPrintOnly));syncUnderFan();syncTaps();if(persistenceReady&&!VIEWONLY)scheduleSave();try{drawScene(ctx, view, FAN_R*DPR, DPR, true);if(calibration?.points.length){ctx.save();ctx.strokeStyle="#ff7a1a";ctx.fillStyle="#fff";ctx.lineWidth=3*DPR;const points=calibration.points.map(p=>w2s(...p));if(points.length===2){ctx.beginPath();ctx.moveTo(points[0][0]*DPR,points[0][1]*DPR);ctx.lineTo(points[1][0]*DPR,points[1][1]*DPR);ctx.stroke();}for(const [x,y] of points){ctx.beginPath();ctx.arc(x*DPR,y*DPR,8*DPR,0,7);ctx.fill();ctx.stroke();}ctx.restore();}}catch(e){console.error("render error:",e);} try{updateColReadout();}catch(e){}try{updateModeBar();}catch(e){}}
 function gridLabel(col){
   const g=S.bayGrid; if(!g||!g.ux) return null;
   const i=Math.round((col.x-g.px)/g.ux);
@@ -1195,13 +1197,14 @@ function drawScene(c, tx, fanR, dpr, live){
     for(let i=0;i<g.nx;i++){const A=P(g.px+i*g.ux,g.py+i*g.uy),B=P(g.px+i*g.ux+(g.ny-1)*g.vx,g.py+i*g.uy+(g.ny-1)*g.vy);c.beginPath();c.moveTo(A[0],A[1]);c.lineTo(B[0],B[1]);c.stroke();}
     for(let j=0;j<g.ny;j++){const A=P(g.px+j*g.vx,g.py+j*g.vy),B=P(g.px+j*g.vx+(g.nx-1)*g.ux,g.py+j*g.vy+(g.nx-1)*g.uy);c.beginPath();c.moveTo(A[0],A[1]);c.lineTo(B[0],B[1]);c.stroke();}
   }
-  if(layerVisible.background&&bgImg && S.bg){
-    const b=S.bg, bx=b.x||0, by=b.y||0, bsc=b.scale||1, rot=(b.rot||0)*Math.PI/180, op=(b.opacity==null?1:b.opacity);
+  if((layerVisible.background||(live&&originalPrintOnly))&&bgImg && S.bg){
+    const b=S.bg, bx=b.x||0, by=b.y||0, bsc=b.scale||1, rot=(b.rot||0)*Math.PI/180, op=live&&originalPrintOnly?1:(b.opacity==null?1:b.opacity);
     const w=b.w*bsc*u, h=b.h*bsc*u;
     const[ccx,ccy]=P(bx+b.w*bsc/2, by+b.h*bsc/2);
     c.save(); c.globalAlpha=op; c.translate(ccx,ccy); c.rotate(rot);
     c.drawImage(bgImg, -w/2, -h/2, w, h); c.restore(); c.globalAlpha=1;
   }
+  if(live&&originalPrintOnly)return;
   // rooms
   for(const r of visibleItems("rooms")){
     const sc=P(r.x+r.w/2,r.y+r.h/2); const rw=r.w*u, rh=r.h*u; const rot=(r.rot||0)*Math.PI/180;
@@ -1583,6 +1586,7 @@ function movePinch(e){const[x1,y1]=getXY(e.touches[0]),[x2,y2]=getXY(e.touches[1
   view.x=mx-pinch.wm[0]*view.scale;view.y=my-pinch.wm[1]*view.scale;render();}
 
 function handleTap(sx,sy){
+  if(originalPrintOnly)return;
   const w=s2w(sx,sy);
   if(calibration){calibration.points.push(w);if(calibration.points.length===1){showBanner('Tap second end of the known distance');render();}else{try{calibrateBackground(calibration.points[0],calibration.points[1],calibration.feet);showBanner('Scale set. Verify another dimension.');}catch(err){uiAlert(err.message);}calibration=null;document.getElementById('bgpanel').classList.add('show');render();}return;}
   if(bgMode)return;
@@ -1835,7 +1839,7 @@ function mkBtn(t,cls,cb){const b=document.createElement("button");b.className="c
 
 /* ---------- tools ---------- */
 document.querySelectorAll(".tool[data-tool]").forEach(b=>b.addEventListener("click",()=>{setTool(b.dataset.tool);}));
-function setTool(t){tool=t;pending=null;wireFrom=null;hideBanner();if(t!=="pan")sel=null;orthoWall=(t==="wall")&&wallSquare;
+function setTool(t){if(t!=="pan")originalPrintOnly=false;tool=t;pending=null;wireFrom=null;hideBanner();if(t!=="pan")sel=null;orthoWall=(t==="wall")&&wallSquare;
   document.querySelectorAll(".tool").forEach(x=>x.classList.remove("active"));
   let el=document.querySelector(`.tool[data-tool="${t}"]`);
   if(!el && ["fap","controller","keypad","panel480","panel208"].includes(t)) el=document.getElementById("devBtn");
@@ -2212,6 +2216,14 @@ function wireEstimate(){
   return {faN,coN,faFt:Math.round(fa+faV),coFt:Math.round(comm+coV),faVert:Math.round(faV),coVert:Math.round(coV),
     faEst:Math.round(fa*slack+faV),coEst:Math.round(comm*slack+coV)};
 }
+document.getElementById("printReference").addEventListener("click",e=>{
+ e.stopPropagation();if(!S.bg||VIEWONLY)return;
+ originalPrintOnly=!originalPrintOnly;
+ if(originalPrintOnly){sel=null;setTool("pan");refreshCtx();}
+ else{layerVisible.background=false;}
+ render();
+});
+document.getElementById("scopeSurvey").addEventListener("click",e=>{if(!saveAll())e.preventDefault();});
 function updateScope(){
   const body=document.getElementById("scopeBody");body.innerHTML="";
   const total=S.fans.length,fa={Has:0,Needs:0,Maybe:0},st={Existing:0,Relocate:0,New:0,Remove:0},byB={};
@@ -2228,6 +2240,7 @@ function updateScope(){
   const chains=Object.keys(chainGroups()).length;
   if(chains)addPill(body,"⛓ Chains <b>"+chains+"</b>");
   const we=wireEstimate();
+  document.getElementById("scopeSurvey").hidden=!(we.faN||we.coN||S.fans.length)||VIEWONLY||!FGTStore.current();
   if(we.faN)addPill(body,wline(WIRE.fa.color)+"FA <b>"+we.faN+"</b> · ≈"+we.faEst.toLocaleString()+" ft"+(we.faVert?" (incl. "+we.faVert+" ft up walls/columns)":""));
   if(we.coN)addPill(body,wline(WIRE.comm.color)+"Comm <b>"+we.coN+"</b> · ≈"+we.coEst.toLocaleString()+" ft"+(we.coVert?" (incl. "+we.coVert+" ft up walls/columns)":""));
   if(we.faN||we.coN){const rp=document.createElement("div");rp.className="pill";rp.style.cursor="pointer";rp.innerHTML="↕ Wire runs at <b>"+runH()+" ft</b> ✎";rp.onclick=editRunH;body.appendChild(rp);}
@@ -2327,7 +2340,7 @@ function fitAll(){
 function scheduleSave(){if(!persistenceReady||VIEWONLY)return;const status=document.getElementById('layoutSaveStatus');if(status)status.textContent='Saving…';clearTimeout(saveTimer);saveTimer=setTimeout(saveAll,300);}
 function readStore(){if(!storageOK)return memStore;try{return JSON.parse(FGTStore.getItem(LS_KEY))||{current:null,jobs:{}};}catch(e){return memStore;}}
 function writeStore(o){if(!storageOK){memStore=o;return true;}try{FGTStore.setItem(LS_KEY,JSON.stringify(o));return true;}catch(e){return false;}}
-function snapshot(){return{job:S.job,bg:S.bg,rooms:S.rooms,walls:S.walls,fans:S.fans,columns:S.columns,racking:S.racking,devices:S.devices,links:S.links,taps:S.taps,bayGrid:S.bayGrid,brands:S.brands,nextNum:S.nextNum,runH:S.runH||null,h3d:S.h3d||null,view,visibility:layerVisible,viewOptions:{showChains,showDims,showBayGrid,showColOffsets}};}
+function snapshot(){return{job:S.job,surveyRoutes:wireEstimate(),bg:S.bg,rooms:S.rooms,walls:S.walls,fans:S.fans,columns:S.columns,racking:S.racking,devices:S.devices,links:S.links,taps:S.taps,bayGrid:S.bayGrid,brands:S.brands,nextNum:S.nextNum,runH:S.runH||null,h3d:S.h3d||null,view,visibility:layerVisible,viewOptions:{showChains,showDims,showBayGrid,showColOffsets}};}
 function saveAll(){
   if(VIEWONLY||!persistenceReady)return false;
   clearTimeout(saveTimer);saveTimer=null;

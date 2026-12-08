@@ -9,6 +9,7 @@
   function set(k, v) { try { FGTStore.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
   function currentJob() {
+    if (typeof FGTStore.current === 'function') return FGTStore.current();
     var id = get('fgt-current', null), jobs = get('fgt-jobs', []);
     for (var i = 0; i < jobs.length; i++) if (jobs[i].id === id) return jobs[i];
     return null;
@@ -30,36 +31,28 @@
     return !!rates();
   }
 
-  /* ---------- Materials: seed its save before React reads it ---------- */
-  if (TOOL === 'materials') {
-    var j = currentJob();
-    if (j) {
-      var s = get('fg_materials_autosave_v1', {}) || {};
-      if (!s.jobName && !s.jobLocation) {
-        s.jobName = j.name || ''; s.jobLocation = oneLine(j);
-        set('fg_materials_autosave_v1', s);
-      }
-    }
-  }
-
-  /* ---------- Fill empty DOM fields after the tool restores its own save ---------- */
-  function fill(id, val) {
-    var el = document.getElementById(id);
-    if (!el || !val || el.value) return false;
-    el.value = val;
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-    return true;
-  }
+  /* Job identity is shared. The estimate search remains independently editable
+     for travel pricing. A missing project field never erases existing survey data. */
   function prefill() {
     var j = currentJob(); if (!j) return;
     if (TOOL === 'survey') {
-      fill('jobName', j.name); fill('addrStreet', j.street); fill('addrCity', j.city);
-      fill('addrState', j.state); fill('addrZip', j.zip);
+      var fields = {jobName:'name', addrStreet:'street', addrCity:'city', addrState:'state', addrZip:'zip'};
+      Object.keys(fields).forEach(function(id){
+        var el=document.getElementById(id), value=j[fields[id]];
+        if (!el || !value || (id==='jobName' && value==='Untitled job')) return;
+        if(el.dataset.jobOriginal===undefined) el.dataset.jobOriginal=el.value;
+        el.value=value; el.readOnly=true; el.title='Change this in Edit job';
+      });
+      if(typeof updateSummary==='function') updateSummary();
+      var line=document.getElementById('currentJobSurvey');
+      if(line) line.hidden=false;
     } else if (TOOL === 'estimate') {
       var z = document.getElementById('zip');
       var q = j.zip ? String(j.zip).slice(0, 5) : (j.city ? j.city + (j.state ? ', ' + j.state : '') : '');
-      if (z && !z.value && q) { z.value = q; z.dispatchEvent(new Event('input', { bubbles: true })); z.dispatchEvent(new Event('change', { bubbles: true })); }
+      if (z && (!z.value || z.value===z.dataset.projectDefault) && z.value!==q) {
+        z.value=q; z.dataset.projectDefault=q;
+        if(typeof lookupPlace==='function') lookupPlace(q);
+      }
     }
   }
 
@@ -114,9 +107,9 @@
 
   function ready() {
     // Navigation is provided by the shared workspace shell.
-    setTimeout(prefill, 700);
+    setTimeout(prefill, 0);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();
 
-  window.FGT = { currentJob: currentJob, applyRates: applyRates, rates: rates, RATE_MODELS: RATE_MODELS, RATE_TYPES: RATE_TYPES };
+  window.FGT = { currentJob: currentJob, jobAddress: oneLine, applyRates: applyRates, rates: rates, RATE_MODELS: RATE_MODELS, RATE_TYPES: RATE_TYPES };
 })();

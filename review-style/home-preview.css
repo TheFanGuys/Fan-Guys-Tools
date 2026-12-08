@@ -1,0 +1,45 @@
+@media screen{
+[data-fg-preview="home"]{--fg-grid:#a4b29e13;--fg-detail:#afbaa9;--fg-deep:#0f1410;--fg-deck:#1b241d;--fg-line:#3c4c3c;--fg-orange:#ffad58}
+html[data-theme="light"] [data-fg-preview="home"]{--fg-grid:#49573b16;--fg-detail:#485647;--fg-line:#bec4a9;--fg-deck:#f3f1e5;--fg-deep:#e6e7da;--fg-orange:#834200}
+[data-fg-preview="home"] .hero{background:linear-gradient(100deg,var(--fg-deep) 6%,transparent),repeating-linear-gradient(0deg,var(--fg-grid) 0 1px,transparent 1px 26px),repeating-linear-gradient(90deg,var(--fg-grid) 0 1px,transparent 1px 26px),var(--fg-deck);border:1px solid var(--fg-line);border-radius:15px;min-height:325px;padding:0 clamp(18px,3vw,45px);margin-top:20px;box-shadow:inset 0 2px var(--fg-orange)}
+[data-fg-preview="home"] .hero h1{font-size:clamp(39px,5vw,76px);line-height:.97;margin:16px 0 14px;letter-spacing:-.056em}
+[data-fg-preview="home"] .hero p{line-height:1.5;color:var(--fg-detail)}
+[data-fg-preview="home"] .hero-copy{padding:27px 0;position:relative;z-index:1}
+[data-fg-preview="home"] .fan-art svg{max-height:320px}
+[data-fg-preview="home"] .hero-caption,[data-fg-preview="home"] .eyebrow{letter-spacing:.13em;color:var(--fg-detail)}
+[data-fg-preview="home"] .art-label{opacity:.72}
+[data-fg-preview="home"] .hero .primary,[data-fg-preview="home"] .primary{border-radius:7px;min-height:44px}
+[data-fg-preview="home"] .project-section{margin-top:24px}
+[data-fg-preview="home"] .section-heading h2{font-size:clamp(25px,3vw,38px);letter-spacing:-.045em}
+[data-fg-preview="home"] .project-panel{border-color:var(--fg-line);border-radius:12px;background:var(--fg-deck);box-shadow:inset 4px 0 var(--fg-orange)}
+[data-fg-preview="home"] .project-badge,[data-fg-preview="home"] .tool-top small{color:var(--fg-orange);border-color:currentColor}
+[data-fg-preview="home"] .tool-link{border-color:var(--fg-line);background:var(--fg-deck);border-radius:10px}
+[data-fg-preview="home"] .tool-link h3{line-height:1.24;margin-top:10px}
+[data-fg-preview="home"] .tool-link p{color:var(--fg-detail)}
+[data-fg-preview="home"] .tool-icon{border-color:var(--fg-line);color:var(--fg-orange);background:var(--fg-deep)}
+[data-fg-preview="home"] .tech-strip{border:1px solid var(--fg-line);border-radius:10px;background:var(--fg-deck)}
+[data-fg-preview="home"] #panel{border-radius:12px;border-color:var(--fg-line);box-shadow:0 26px 85px #050b0699}
+[data-fg-preview="home"] #panel>header{box-shadow:inset 0 2px var(--fg-orange)}
+[data-fg-preview="home"] #panel h3{font-size:17px;line-height:1.25;margin-top:18px;color:var(--fg-orange)}
+[data-fg-preview="home"] #panel .job-row,[data-fg-preview="home"] #panel .rates-table{border-color:var(--fg-line)}
+[data-fg-preview="home"] #panel .secondary,[data-fg-preview="home"] #panel .primary,[data-fg-preview="home"] #panel .round-button{min-height:44px}
+[data-fg-preview="home"] .secondary{border-radius:7px}
+[data-fg-preview="home"] .home-mobile-nav a,[data-fg-preview="home"] .home-mobile-nav button{min-height:48px}
+[data-fg-preview="home"] :is(a,button,input,select):focus-visible{outline:2px solid var(--fg-orange);outline-offset:3px}
+@media(max-width:760px){
+[data-fg-preview="home"] .home-header{height:64px;padding-inline:16px}
+[data-fg-preview="home"] main{padding-inline:14px}
+[data-fg-preview="home"] .hero{align-items:start;margin-top:9px;min-height:270px;padding-inline:16px}
+[data-fg-preview="home"] .hero h1{font-size:clamp(34px,10vw,48px)}
+[data-fg-preview="home"] .hero .hero-copy{padding:18px 0 62px}
+[data-fg-preview="home"] .hero p{max-width:230px}
+[data-fg-preview="home"] .hero .fan-art{width:157px;height:128px;right:-9px;bottom:-10px;opacity:.44}
+[data-fg-preview="home"] .hero .fan-art .art-label{display:none}
+[data-fg-preview="home"] .project-section{margin-top:21px}
+[data-fg-preview="home"] .text-button{min-height:44px;text-align:right}
+[data-fg-preview="home"] .tool-section{margin-top:23px}
+[data-fg-preview="home"] .tool-grid{gap:8px}
+[data-fg-preview="home"] .tool-link{padding:14px 11px}
+[data-fg-preview="home"] .tool-link p{font-size:12px;line-height:1.42}
+[data-fg-preview="home"] #panel .rates-table{font-size:11px}
+}}
