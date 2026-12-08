@@ -86,3 +86,22 @@ test('Pan-head machine screws browse with bolts and keep existing cart keys',()=
  assert.equal(js('visibleMaterials(MATERIALS.find(g=>g.category==="Fasteners & Anchors"),"cards",false,{},"3312").length'),0);
  assert.match(js('buildText("Job","Address",{[savedMachine]:3},[])'),/BOLTS, NUTS & WASHERS[^]*3 pieces[^]*Phillips pan-head/);
 });
+
+test('seven Grade 8 flat washer sizes share one card and use specific counter references',()=>{
+ const config=plain(js('configured.get("Grade 8 SAE Flat Washers")'));
+ assert.deepEqual(config.options.map(o=>o.attrs.dia),['1/4"','5/16"','3/8"','7/16"','1/2"','5/8"','3/4"']);
+ assert(config.options.every(o=>o.countUnit==='washer'&&o.references[0].mpn&&o.references[0].url.startsWith('https://industrialassortments.com/')));
+ assert.equal(new Set(config.options.map(o=>o.references[0].mpn)).size,7);
+ assert.equal(config.options[2].name,'3/8" hardened washer (SAE)');
+ assert.equal(config.options[4].name,'1/2" hardened washer (SAE)');
+ assert.equal(config.options[4].references[0].mpn,'T12FWYZ8');
+ assert.equal(config.prefs.dia,'1/2"');
+ const section='MATERIALS.find(g=>g.category==="Grade 8 Hardware")';
+ const visible=plain(js('visibleMaterials('+section+',"cards",false,{},"")'));
+ assert.equal(visible.filter(r=>/washer/i.test(typeof r==='string'?r:r.name)).length,1);
+ assert.equal(plain(js('visibleMaterials('+section+',"cards",false,{},"T34FWYZ8")')).length,1);
+ assert.equal(plain(js('visibleMaterials('+section+',"cards",true,{"1/2\\" hardened washer (SAE)":4},"")'))[0].name,'1/2" hardened washer (SAE)');
+ const picture=config.options[4].references[0].image.replace(/^\.\.\//,'');
+ assert(fs.statSync(root+'/'+picture).size>100);
+ assert(fs.readFileSync(root+'/sw.js','utf8').includes('./'+picture));
+});
