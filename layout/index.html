@@ -2719,7 +2719,7 @@ document.getElementById("mPhoto").addEventListener("click",()=>{closeSheet("menu
 
 /* ---------- 3D view (layout/3d.html in a full-screen frame) ---------- */
 let v3dFrame=null;
-function plan3D(){return clone({job:S.job,fans:S.fans,walls:S.walls,columns:S.columns,racking:S.racking,rooms:S.rooms,devices:S.devices,brands:S.brands,h3d:S.h3d||null});}
+function plan3D(){return clone({job:S.job,planId:readStore().current,fans:S.fans,walls:S.walls,columns:S.columns,racking:S.racking,rooms:S.rooms,devices:S.devices,brands:S.brands,h3d:S.h3d||null});}
 function open3D(){
   if(v3dFrame)return;
   try{saveAll();}catch(e){}
@@ -2738,8 +2738,7 @@ addEventListener("message",e=>{
     const plan=plan3D();
     v3dFrame.contentWindow.postMessage({type:"fg3d-load",plan},location.origin);
   }else if(t==="fg3d-heights"&&e.data.h3d){
-    const h=e.data.h3d,ok=["ceil","drop","rack","cov"].every(k=>typeof h[k]==="number"&&isFinite(h[k]));
-    if(ok&&!VIEWONLY){S.h3d={ceil:h.ceil,drop:h.drop,rack:h.rack,cov:h.cov};scheduleSave();}
+    apply3DSettings(e.data.h3d,e.data.fanSizes);
   }else if(t==="fg3d-close")close3D();
 });
 document.getElementById("view3dBtn").addEventListener("click",open3D);
@@ -2905,9 +2904,17 @@ function startFlowOnOpen(){
 /* Heights changed on the 3D page come back through session storage. */
 function take3DHeights(){
   let d=null;try{d=JSON.parse(sessionStorage.getItem("fg3d-heights")||"null");sessionStorage.removeItem("fg3d-heights");}catch(e){}
-  if(!d||!d.h3d||VIEWONLY||d.job!==S.job)return;
-  const h=d.h3d,ok=["ceil","drop","rack","cov"].every(k=>typeof h[k]==="number"&&isFinite(h[k]));
-  if(ok){S.h3d={ceil:h.ceil,drop:h.drop,rack:h.rack,cov:h.cov};scheduleSave();}
+  if(!d||!d.h3d||VIEWONLY||d.job!==S.job||(d.planId&&d.planId!==readStore().current))return;
+  apply3DSettings(d.h3d,d.fanSizes);
+}
+function apply3DSettings(h,fanSizes){
+  if(VIEWONLY||!h||!["ceil","drop","rack"].every(k=>typeof h[k]==="number"&&isFinite(h[k])))return;
+  S.h3d={ceil:h.ceil,drop:h.drop,rack:h.rack,coverageType:h.coverageType==="mixing"?"mixing":"cooling"};
+  if(Array.isArray(fanSizes))for(const item of fanSizes){
+    if(!Array.isArray(item)||item.length!==2||!/^\d+(?:\.\d+)?$/.test(String(item[1])))continue;
+    const f=S.fans.find(x=>x.id===item[0]),v=Number(item[1]);if(f&&v>2&&v<=30)f.dia=String(v);
+  }
+  scheduleSave();
 }
 addEventListener("pageshow",()=>{take3DHeights();render();});
 
