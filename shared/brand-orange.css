@@ -1,0 +1,38 @@
+/* Brand accents sampled from shared/fanguys-wordmark.png.
+   Keep logos, photo assets, fan model colors and safety/status colors separate. */
+:root{
+ --fg-brand-orange:#ff720b;
+ --fg-brand-hover:#ff9c63;
+ --fg-brand-text:#ff720b;
+ --ws-accent:var(--fg-brand-text);
+ --ws-soft:#352419;
+}
+:root[data-theme=light]{
+ --fg-brand-text:#ad4100;
+ --ws-accent:var(--fg-brand-text);
+ --ws-soft:#ffede1;
+}
+body[data-fg-preview]{--field-signal:var(--fg-brand-text)}
+html[data-theme=light] body[data-fg-preview],body[data-fg-preview].light{--field-signal:#ad4100}
+body[data-fg-preview=home],html[data-theme=light] body[data-fg-preview=home]{--fg-orange:var(--fg-brand-text)}
+body[data-fg-preview=home] .hero h1 span{color:var(--fg-brand-orange)}
+body[data-fg-preview=home] .hero .primary,
+body[data-fg-preview=home] .project-open,
+body[data-fg-preview=home] .primary{background:var(--fg-brand-orange);color:#171914}
+body[data-fg-preview=home] .hero .primary:hover,
+body[data-fg-preview=home] .project-open:hover{background:var(--fg-brand-hover);color:#171914}
+body[data-fg-preview=home] .tool-link .tool-top small{color:var(--fg-brand-text);border-color:currentColor}
+body[data-tool=layout]{--amber:var(--ws-accent);--field-orange:var(--fg-brand-orange)}
+body[data-tool=layout].light{--amber:#ad4100}
+body[data-tool=layout] .btn.primary,body[data-tool=layout] .tool.active{background:var(--fg-brand-orange);color:#231700}
+body[data-tool=survey] .page-header{box-shadow:inset 5px 0 var(--fg-brand-orange)}
+body[data-fg-preview=survey] .app-header,
+body[data-tool=estimate] #header,
+body[data-fg-preview=materials] #root>div>header{border-bottom-color:var(--fg-brand-orange)}
+body[data-tool=estimate] #header{box-shadow:inset 5px 0 var(--fg-brand-orange)}
+body[data-tool=estimate] #header .brand{color:var(--fg-brand-hover)}
+body[data-fg-preview=materials] .supply-tally b{color:var(--fg-brand-text)}
+body[data-fg-preview=materials] .bin[aria-pressed=true]{border-color:var(--fg-brand-orange);box-shadow:inset 0 -3px var(--fg-brand-orange)}
+body[data-fg-preview=materials] .bin-qty,
+body[data-fg-preview=materials] .supply-counter .counter-export{background:var(--fg-brand-orange);border-color:var(--fg-brand-orange);color:#171914}
+body[data-fg-preview=materials] .supply-counter button[aria-pressed=true]{color:var(--fg-brand-text)}
