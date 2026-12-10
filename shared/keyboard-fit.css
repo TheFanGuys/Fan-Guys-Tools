@@ -1,0 +1,29 @@
+/* Scope all layout changes to a focused field and a reduced visual viewport. */
+.fg-keyboard-document body::after {
+  content:"";
+  display:block;
+  flex-shrink:0;
+  height:calc(var(--fg-kb-bottom) + 28px);
+  pointer-events:none;
+}
+.fg-keyboard-open [data-fg-keyboard-sheet="inset"] {
+  top:var(--fg-kb-top) !important;
+  bottom:var(--fg-kb-bottom) !important;
+  overflow-y:auto;
+}
+.fg-keyboard-open [data-fg-keyboard-sheet="inset"] :is(.modalCard,.workspace-sheet) {
+  max-height:calc(var(--fg-kb-height) - 48px);
+  overflow-y:auto;
+}
+.fg-keyboard-open [data-fg-keyboard-sheet="bottom"] {
+  top:auto !important;
+  bottom:calc(var(--fg-kb-bottom) + 8px) !important;
+  max-height:calc(var(--fg-kb-height) - 20px) !important;
+  overflow-y:auto;
+}
+.fg-keyboard-open [data-fg-keyboard-sheet="dialog"] {
+  top:calc(var(--fg-kb-top) + 8px) !important;
+  bottom:calc(var(--fg-kb-bottom) + 8px) !important;
+  max-height:calc(var(--fg-kb-height) - 16px) !important;
+  overflow-y:auto;
+}

@@ -46,7 +46,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-
   .read b{font-size:18px}
 }
 </style>
-<link rel="stylesheet" href="../shared/brand-orange.css?v=1"></head>
+<link rel="stylesheet" href="../shared/brand-orange.css?v=1"><style>.f select{width:100%;min-height:40px;border-radius:7px;padding:6px;background:var(--panel2);color:var(--text);border:1px solid var(--line)}.note a{color:inherit;text-decoration:underline}</style><link rel="stylesheet" href="../shared/keyboard-fit.css"><script defer src="../shared/keyboard-fit.js"></script></head>
 <body>
 <div id="stage"></div>
 <div class="bar">
@@ -56,11 +56,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-
 </div>
 <div class="toggles">
   <button class="ib" id="tCov" aria-pressed="true">Coverage</button>
+  <button class="ib" id="tSpacing" aria-pressed="true">Spacing</button>
   <button class="ib" id="tLbl" aria-pressed="true">Numbers</button>
   <button class="ib" id="tSpin" aria-pressed="true">Spin</button>
 </div>
 
-<section class="panel" id="panel" aria-label="3D settings and checks">
+<section class="panel" id="panel" data-fg-keyboard-anchor="bottom" aria-label="3D settings and checks">
   <button class="fold" id="fold" aria-expanded="true"><span>Heights &amp; checks</span><i aria-hidden="true">▾</i></button>
   <div class="read">
     <div><b id="rFans">0</b><small>Fans</small></div>
@@ -73,11 +74,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-
       <div class="f"><label for="hCeil">Ceiling / deck</label><input id="hCeil" type="number" inputmode="decimal" min="8" max="120"></div>
       <div class="f"><label for="hDrop">Deck to blades</label><input id="hDrop" type="number" inputmode="decimal" min="0.5" max="60"></div>
       <div class="f"><label for="hRack">Top of racking</label><input id="hRack" type="number" inputmode="decimal" min="0" max="100"></div>
-      <div class="f"><label for="hCov">Coverage × fan dia</label><input id="hCov" type="number" inputmode="decimal" min="1" max="10" step="0.5"></div>
+      <div class="f"><label for="hCoverage">Coverage type</label><select id="hCoverage"><option value="cooling">Cooling</option><option value="mixing">Air mixing (destratification)</option></select></div>
     </div>
+    <h4>Fan size (ft)</h4><div class="g2"><div class="f"><label for="hFan">Fan</label><select id="hFan"></select></div><div class="f"><label for="hDia">Diameter</label><input id="hDia" type="number" inputmode="decimal" min="3" max="30" step="0.5"></div></div>
     <h4>Checks</h4>
     <ul class="checks" id="checks"></ul>
-    <p class="note">Heights are saved with this plan. Coverage circle size is your assumption. Checks are reminders, not code or manufacturer limits — verify sprinklers, lights and clearances on site.</p>
+    <p class="note">Heights and fan sizes are saved with this plan. In Top view, use the circles to spot areas outside the published coverage. Dashed lines connect nearest fans; orange lines exceed the guide spacing. Neither overlay predicts airflow around obstructions. <a href="https://vividairmovement.com/wp-content/uploads/2023/05/Z-Tech_Spec_Sheet_2.2023.pdf#page=5" target="_blank" rel="noopener">Z-Tech guide</a> · <a href="https://vividairmovement.com/wp-content/uploads/2023/05/Z-Chill_Specification_Sheets_2.2023.pdf#page=5" target="_blank" rel="noopener">Z-Chill guide</a>.</p>
   </div>
 </section>
 <div id="empty"><p>Nothing to show yet. Draw the building or place fans in the 2D plan, then tap 3D again.</p></div>
@@ -101,13 +103,56 @@ const $ = id => document.getElementById(id);
 const parentWin = window.parent !== window ? window.parent : null;
 const send = msg => {
   if (parentWin) { parentWin.postMessage(msg, location.origin); return; }
-  if (msg.type === 'fg3d-heights') { try { sessionStorage.setItem('fg3d-heights', JSON.stringify({ job: P && P.job, h3d: msg.h3d })); } catch (e) {} }
+  if (msg.type === 'fg3d-heights') { try { sessionStorage.setItem('fg3d-heights', JSON.stringify({ job:P&&P.job,planId:P&&P.planId,h3d:msg.h3d,fanSizes:msg.fanSizes })); } catch (e) {} }
   else if (msg.type === 'fg3d-close') window.fg3dBack();
 };
 
 let P = null;                          // plan from Layout
-let H = { ceil: 32, drop: 6, rack: 20, cov: 4 };
-const ui = { cov: true, lbl: true, spin: !matchMedia('(prefers-reduced-motion: reduce)').matches, top: false };
+let H = { ceil: 32, drop: 6, rack: 20 };
+let coverageType="cooling",sizeEdits=new Map();
+// VividAir (2023): Z-Tech detailed Maximum Coverage Guide pp. 5–7, Z-Chill pp. 5–7.
+// Rows are minimum blade height, max cooling diameter, max mixing diameter, all feet.
+const SPEC={
+ tech:{8:[10,70,80],10:[10,90,100],12:[12,110,120],14:[14,125,140],16:[16,140,160],18:[18,150,180],20:[20,160,200],22:[22,165,220],24:[24,180,240]},
+ chill:{16:[16,135,160],18:[18,150,180],20:[20,160,200],22:[22,165,220],24:[24,180,240]}
+};
+function coverageFamily(name){
+ const n=String(name||"").toLowerCase().replace(/[™®]/g,"").replace(/[^a-z0-9]/g,"");
+ if(["zchill","zchillfan","ztechwithzchill"].includes(n))return "chill";
+ if(["ztech","ztechfan","gofanyourselfztech","vividairztech"].includes(n))return "tech";
+ return "";
+}
+function coverageDia(v){
+ const m=String(v??"").trim().match(/^(\d+(?:\.\d+)?)\s*(?:ft\.?|feet|foot|['′’])?$/i);
+ return m&&Number(m[1])>2&&Number(m[1])<=30?Number(m[1]):NaN;
+}
+function coverageFor(name,size,bladeHeight,mode){
+ const family=coverageFamily(name), row=SPEC[family]?.[size];
+ if(!family)return {why:"no matching manufacturer profile"};
+ if(!Number.isFinite(size))return {why:"set fan diameter"};
+ if(!row)return {why:"size not listed in the coverage guide"};
+ if(bladeHeight<row[0])return {why:"blade height below "+row[0]+" ft guide minimum",min:row[0]};
+ return {radius:row[mode==="mixing"?2:1]/2,min:row[0]};
+}
+const GUIDE_SPACING={
+ tech:{8:55,10:75,12:95,14:105,16:125,18:140,20:150,22:150,24:165},
+ chill:{16:120,18:135,20:145,22:150,24:165}
+};
+function guideSpacing(a){return a.sized?GUIDE_SPACING[coverageFamily(a.name)]?.[a.dia]:null;}
+function placementLinks(fans){
+ const live=fans.filter(a=>!a.remove), out=[], seen=new Set();
+ live.forEach((a,i)=>{
+  if(!guideSpacing(a))return;
+  let j=-1,d=Infinity;
+  live.forEach((b,k)=>{if(i===k)return;const dist=Math.hypot(a.x-b.x,a.y-b.y);if(dist<d){d=dist;j=k;}});
+  if(j<0)return;
+  const key=Math.min(i,j)+":"+Math.max(i,j);if(seen.has(key))return;seen.add(key);
+  const b=live[j],max=Math.min(guideSpacing(a),guideSpacing(b)||Infinity);
+  out.push({a,b,d,max,tooFar:d>max});
+ });
+ return out;
+}
+const ui = { cov: true, spacing: true, lbl: true, spin: !matchMedia('(prefers-reduced-motion: reduce)').matches, top: false };
 $('tSpin').setAttribute('aria-pressed', ui.spin);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -140,7 +185,7 @@ const M = {
   line: new THREE.LineBasicMaterial({ color: 0x9aa4b0 })
 };
 const world = new THREE.Group(); scene.add(world);
-const covGroup = new THREE.Group(), lblGroup = new THREE.Group();
+const covGroup = new THREE.Group(), lblGroup = new THREE.Group(), spacingGroup = new THREE.Group();
 let rotors = [], center = { x: 0, y: 0 }, span = 100;
 
 const num = (v, d) => { const n = parseFloat(v); return isFinite(n) ? n : d; };
@@ -196,16 +241,17 @@ function segDist(px, py, w) {
 function fanList() {
   return (P.fans || []).map(f => {
     const moved = f.status === 'Relocate' && f.reloX != null && f.reloY != null;
-    const dia = num(f.dia, NaN);
+    const dia=coverageDia(f.dia),name=P.brands?.[f.brand]?.name||"";
+    const cover=f.status==="Remove"?{}:coverageFor(name,dia,H.ceil-H.drop,coverageType);
     return { f, x: moved ? f.reloX : f.x, y: moved ? f.reloY : f.y, ox: f.x, oy: f.y, moved,
       remove: f.status === 'Remove', sized: isFinite(dia) && dia > 2, dia: isFinite(dia) && dia > 2 ? dia : 24,
-      color: (P.brands && P.brands[f.brand] && P.brands[f.brand].color) || '#FF7A1A', label: f.label || '' };
+      name, cover, color: (P.brands && P.brands[f.brand] && P.brands[f.brand].color) || '#FF7A1A', label: f.label || '' };
   });
 }
 
 function build() {
-  clear(world); clear(covGroup); clear(lblGroup); rotors = [];
-  world.add(covGroup, lblGroup);
+  clear(world); clear(covGroup); clear(lblGroup); clear(spacingGroup); rotors = [];
+  world.add(covGroup, lblGroup, spacingGroup);
   const ceil = H.ceil, bladeY = Math.max(1, ceil - H.drop);
   const walls = P.walls || [], fans = fanList();
 
@@ -219,7 +265,7 @@ function build() {
   $('empty').style.display = 'none';
   const minx = Math.min(...xs), maxx = Math.max(...xs), miny = Math.min(...ys), maxy = Math.max(...ys);
   center = { x: (minx + maxx) / 2, y: (miny + maxy) / 2 };
-  span = Math.max(maxx - minx, maxy - miny, 40);
+  span = Math.max(maxx - minx, maxy - miny, 40, ...fans.map(a=>2*(a.cover.radius||0)));
 
   // floor
   const fw = (maxx - minx) + 20, fd = (maxy - miny) + 20;
@@ -278,9 +324,8 @@ function build() {
     const R = dia / 2, hubR = Math.max(0.5, dia * 0.045), len = R - hubR - 0.1, chord = THREE.MathUtils.clamp(dia * 0.028, 0.35, 0.62);
     const blade = new THREE.ExtrudeGeometry(airfoil(chord, chord * 0.14), { depth: len, bevelEnabled: false, curveSegments: 8 });
     blade.translate(0, 0, hubR - 0.05);
-    const cr = R * H.cov;
     return geoCache[dia] = { blade, hub: new THREE.CylinderGeometry(hubR, hubR, 0.55, 28), motor: new THREE.CylinderGeometry(hubR * 0.7, hubR * 0.7, 1.4, 20),
-      cov: new THREE.CircleGeometry(cr, 64), ring: new THREE.RingGeometry(cr - Math.max(0.3, cr * 0.008), cr, 96), disc: new THREE.CircleGeometry(R, 40) };
+      disc: new THREE.CircleGeometry(R, 40) };
   };
   const rodLen = Math.max(0.5, H.drop - 2.2);
   const rodGeo = new THREE.CylinderGeometry(0.16, 0.16, rodLen, 10);
@@ -295,15 +340,18 @@ function build() {
       const motor = new THREE.Mesh(G.motor, M.dark); motor.position.set(x, bladeY + 1.3, z); world.add(motor);
       const rotor = new THREE.Group(); rotor.position.set(x, bladeY, z);
       rotor.add(new THREE.Mesh(G.hub, hubMat));
-      const nb = 8;
+      const nb = coverageFamily(a.name) ? 5 : 8;
       for (let b = 0; b < nb; b++) {
         const arm = new THREE.Group(); arm.rotation.y = b * Math.PI * 2 / nb;
         const pitch = new THREE.Group(); pitch.rotation.z = -0.17; arm.add(pitch);
         pitch.add(new THREE.Mesh(G.blade, M.alu)); rotor.add(arm);
       }
       world.add(rotor); rotors.push(rotor);
-      const cov = new THREE.Mesh(G.cov, M.cov); cov.rotation.x = -Math.PI / 2; cov.position.set(x, 0.08 + i * 0.001, z); covGroup.add(cov);
-      const ring = new THREE.Mesh(G.ring, M.ring); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.1, z); covGroup.add(ring);
+      if(a.cover.radius){
+        const cr=a.cover.radius;
+        const cov=new THREE.Mesh(new THREE.CircleGeometry(cr,64),M.cov);cov.rotation.x=-Math.PI/2;cov.position.set(x,0.08+i*0.001,z);covGroup.add(cov);
+        const ring=new THREE.Mesh(new THREE.RingGeometry(cr-Math.max(0.3,cr*0.008),cr,96),M.ring);ring.rotation.x=-Math.PI/2;ring.position.set(x,0.1,z);covGroup.add(ring);
+      }
       if (a.moved) {
         const d = new THREE.Mesh(G.disc, M.ghost); d.rotation.x = -Math.PI / 2; d.position.set(X(a.ox), bladeY, Z(a.oy)); world.add(d);
       }
@@ -311,12 +359,18 @@ function build() {
     const t = tag(a.label || '?', a.remove ? '#EF4444' : '#FF7A1A');
     t.position.set(x, bladeY + 4 + lblScale * 0.3, z); t.scale.set(lblScale, lblScale * 0.4, 1); lblGroup.add(t);
   });
-  covGroup.visible = ui.cov; lblGroup.visible = ui.lbl;
-  report(fans, bladeY);
+  const links=placementLinks(fans);
+  for(const l of links){
+    const color=l.tooFar?0xff8466:0xd7e8ef;
+    const gg=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(X(l.a.x),0.17,Z(l.a.y)),new THREE.Vector3(X(l.b.x),0.17,Z(l.b.y))]);
+    const line=new THREE.Line(gg,new THREE.LineDashedMaterial({color,dashSize:3,gapSize:2,transparent:true,opacity:.85}));line.computeLineDistances();spacingGroup.add(line);
+  }
+  spacingGroup.visible=ui.spacing;covGroup.visible=ui.cov;lblGroup.visible=ui.lbl;
+  report(fans, bladeY, links);
 }
 
 /* ----- checks ----- */
-function report(fans, bladeY) {
+function report(fans, bladeY, links) {
   const live = fans.filter(a => !a.remove);
   $('rFans').textContent = live.length;
   $('rBlade').textContent = f1(bladeY) + '′';
@@ -328,7 +382,7 @@ function report(fans, bladeY) {
   add(bladeY < 10 ? 'w' : '', `Blades at ${f1(bladeY)} ft above floor` + (bladeY < 10 ? ' — under 10 ft, check the install guide' : ''));
 
   const unsized = live.filter(a => !a.sized).length;
-  if (unsized) add('w', `${unsized} fan${unsized > 1 ? 's have' : ' has'} no size set — drawn as 24 ft. Set size in the fan's card.`);
+  if (unsized) add('w', `${unsized} fan${unsized > 1 ? 's have' : ' has'} no size set — drawn as 24 ft. Set Diameter here or in the fan card.`);
 
   // over racking
   const racks = (P.racking || []).filter(r => (r.fill || 'rack') === 'rack');
@@ -366,17 +420,28 @@ function report(fans, bladeY) {
   const shell = walls.filter(w => w.shell);
   const wide = ws => { const xs = ws.flatMap(w => [w.x1, w.x2]), ys = ws.flatMap(w => [w.y1, w.y2]); return Math.max(...xs) - Math.min(...xs) > 4 && Math.max(...ys) - Math.min(...ys) > 4; };
   const src = shell.length && wide(shell) ? shell : walls;
-  if (src.length && live.length) {
+  const limits=new Set(live.filter(a=>guideSpacing(a)).map(a=>a.name+" "+a.dia+"′: "+guideSpacing(a)+" ft max between fans"));
+  for(const msg of limits)add("",esc(msg));
+  for(const l of links.filter(l=>l.tooFar).slice(0,8))add("w",esc("#"+(l.a.label||"?")+" to #"+(l.b.label||"?")+": "+f1(l.d)+" ft apart; guide max "+l.max+" ft"));
+  const covered=live.filter(a=>a.cover.radius), mode=coverageType==="mixing"?"air mixing":"cooling";
+  const groups=new Map();
+  for(const a of live){
+    const name=(a.name||"Unidentified")+(a.sized?" "+a.dia+"′":"");
+    const msg=name+": "+(a.cover.radius?(a.cover.radius*2)+" ft max "+mode+" diameter":a.cover.why);
+    if(!groups.has(msg))groups.set(msg,{warn:!a.cover.radius,n:0});groups.get(msg).n++;
+  }
+  for(const [msg,g] of groups)add(g.warn?"w":"",esc(msg)+(g.n>1?" ("+g.n+" fans)":""));
+  if (src.length && wide(src) && covered.length) {
     const xs = src.flatMap(w => [w.x1, w.x2]), ys = src.flatMap(w => [w.y1, w.y2]);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     const n = 100; let hit = 0;
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
       const px = x0 + (x1 - x0) * (i + 0.5) / n, py = y0 + (y1 - y0) * (j + 0.5) / n;
-      if (live.some(a => (a.x - px) ** 2 + (a.y - py) ** 2 <= (a.dia * H.cov / 2) ** 2)) hit++;
+      if (covered.some(a => (a.x - px) ** 2 + (a.y - py) ** 2 <= a.cover.radius ** 2)) hit++;
     }
     const pct = Math.round(hit / (n * n) * 100);
     $('rCov').textContent = pct + '%';
-    add(pct < 80 ? 'w' : '', `Building floor inside a coverage circle: ${pct}%` + (pct < 80 ? ' — gaps' : ''));
+    add("", "Plan bounds inside published "+mode+" circles: "+pct+"%"+(covered.length<live.length?" (matched fans only)":""));
   } else $('rCov').textContent = '–';
 
   const moved = fans.filter(a => a.moved).length, gone = fans.filter(a => a.remove).length;
@@ -401,20 +466,31 @@ function frame() {
 }
 
 /* ----- inputs ----- */
-const lim = { ceil: [8, 120], drop: [0.5, 60], rack: [0, 100], cov: [1, 10] };
-const ids = { ceil: 'hCeil', drop: 'hDrop', rack: 'hRack', cov: 'hCov' };
+const lim = { ceil: [8, 120], drop: [0.5, 60], rack: [0, 100] };
+const ids = { ceil: 'hCeil', drop: 'hDrop', rack: 'hRack' };
+const saveSettings=()=>send({type:"fg3d-heights",h3d:{...H,coverageType},fanSizes:[...sizeEdits]});
+function activeFan(){return P?.fans?.find(f=>String(f.id)===$("hFan").value&&f.status!=="Remove");}
+function fillFan(){const f=activeFan();$("hDia").disabled=!f;const d=coverageDia(f?.dia);$("hDia").value=Number.isFinite(d)?d:"";}
+$("hFan").addEventListener("change",fillFan);
+$("hDia").addEventListener("change",e=>{
+ const f=activeFan(),v=coverageDia(e.target.value);if(!f)return;
+ if(!Number.isFinite(v)){fillFan();return;}
+ f.dia=String(v);sizeEdits.set(f.id,String(v));saveSettings();build();frame();
+});
+$("hCoverage").addEventListener("change",e=>{coverageType=e.target.value==="mixing"?"mixing":"cooling";saveSettings();if(P){build();frame();}});
 function fillInputs() { for (const k in ids) $(ids[k]).value = H[k]; }
 for (const k in ids) $(ids[k]).addEventListener('change', e => {
   const v = parseFloat(e.target.value);
   H[k] = isFinite(v) ? Math.min(lim[k][1], Math.max(lim[k][0], v)) : H[k];
   e.target.value = H[k];
-  send({ type: 'fg3d-heights', h3d: { ...H } });
-  if (P) build();
+  saveSettings();
+  if (P) {build();frame();}
 });
 function toggle(id, key, fn) {
   $(id).addEventListener('click', () => { ui[key] = !ui[key]; $(id).setAttribute('aria-pressed', ui[key]); fn && fn(); });
 }
 toggle('tCov', 'cov', () => covGroup.visible = ui.cov);
+toggle('tSpacing', 'spacing', () => spacingGroup.visible = ui.spacing);
 toggle('tLbl', 'lbl', () => lblGroup.visible = ui.lbl);
 toggle('tSpin', 'spin');
 toggle('top', 'top', frame);
@@ -426,9 +502,19 @@ if (innerWidth < 700) { $('panel').classList.add('closed'); $('fold').setAttribu
 
 /* ----- plan in ----- */
 function loadPlan(plan) {
-  P = plan || {};
+  P=plan||{};sizeEdits=new Map();
+  if(!parentWin){try{
+    const pending=JSON.parse(sessionStorage.getItem("fg3d-heights")||"null");
+    if(pending&&pending.job===P.job&&pending.planId===P.planId){
+      P.h3d=pending.h3d;
+      for(const [id,v] of pending.fanSizes||[]){const f=(P.fans||[]).find(f=>f.id===id),n=coverageDia(v);if(f&&Number.isFinite(n)){f.dia=String(n);sizeEdits.set(id,f.dia);}}
+    }
+  }catch{}}
   if (P.h3d) for (const k in H) { const v = num(P.h3d[k], NaN); if (isFinite(v)) H[k] = v; }
-  $('job').textContent = P.job || 'Plan';
+  coverageType=P.h3d?.coverageType==="mixing"?"mixing":"cooling";
+  $("hCoverage").value=coverageType;
+  $("hFan").replaceChildren(...(P.fans||[]).filter(f=>f.status!=="Remove").map(f=>new Option((f.label?"#"+f.label+" · ":"")+(P.brands?.[f.brand]?.name||"Fan"),String(f.id))));
+  fillFan();$('job').textContent = P.job || 'Plan';
   fillInputs(); build(); frame();
 }
 addEventListener('message', e => {
