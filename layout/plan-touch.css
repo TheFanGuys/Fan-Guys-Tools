@@ -1,0 +1,12 @@
+/* Keep browser pull-to-refresh and scroll chaining out of the plan viewer.
+   Do not disable page zoom on forms or change the native on-screen keyboard. */
+html, body { overscroll-behavior: none; }
+[data-plan-touch] {
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+}
+body[data-fg-plan-view="3d"] :is(.bar, .toggles) { pointer-events: none; }
+body[data-fg-plan-view="3d"] :is(.bar, .toggles) button { pointer-events: auto; }
+body[data-fg-plan-view="3d"] #panel,
+#prEdit, #prEdit .pe-stage { overscroll-behavior: contain; }

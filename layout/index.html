@@ -264,10 +264,10 @@ body[data-tool=layout] .bar .job .name{display:block;max-width:100%;white-space:
 body[data-tool=layout] .bar .job .name::after{content:" ⌄";color:var(--muted)}
 body[data-tool=layout] #jobsBtn{display:none}
 body.shared .bar .job .name::after{content:""}
-</style><link rel="stylesheet" href="steel-field.css?v=2"><link rel="stylesheet" href="../shared/brand-orange.css?v=1"><link rel="stylesheet" href="../shared/keyboard-fit.css"><script defer src="../shared/keyboard-fit.js"></script></head>
+</style><link rel="stylesheet" href="steel-field.css?v=2"><link rel="stylesheet" href="../shared/brand-orange.css?v=1"><link rel="stylesheet" href="../shared/keyboard-fit.css"><script defer src="../shared/keyboard-fit.js"></script><link rel="stylesheet" href="plan-touch.css"><script defer src="plan-touch.js"></script></head>
 <body>
 <div id="fieldViewer" aria-label="Plan view controls" hidden><button id="fieldRotate" class="btn" type="button">⟳ 90°</button><button id="fieldFit" class="btn" type="button">Fit</button><button id="fieldOriginal" class="btn" type="button" hidden>Original print</button><button id="fieldShow" class="btn" type="button">Show Tools</button></div>
-<canvas id="cv" aria-label="Layout drawing canvas. Use Add to place objects; Move to select and drag."></canvas><div id="layoutSaveStatus" role="status">On this device</div><div id="layoutExportStatus" role="status"></div>
+<canvas id="cv" data-plan-touch aria-label="Layout drawing canvas. Use Add to place objects; Move to select and drag."></canvas><div id="layoutSaveStatus" role="status">On this device</div><div id="layoutExportStatus" role="status"></div>
 
 <div class="bar">
   <button class="iconbtn" id="jobsBtn">Plans</button>
@@ -1590,18 +1590,21 @@ function fieldRawXY(t){const r=cv.getBoundingClientRect();
 function getXY(t){return fieldUnrotate(...fieldRawXY(t));}
 cv.addEventListener("touchstart",e=>{
   e.preventDefault();
-  if(e.touches.length===2){if(g&&g.moved)endGesture();else g=null;startPinch(e);return;}
-  if(e.touches.length===1){const[sx,sy]=getXY(e.touches[0]);startGesture(sx,sy);}
+  const touches=e.targetTouches||e.touches;
+  if(touches.length===2){if(g&&g.moved)endGesture();else g=null;startPinch({touches});return;}
+  if(touches.length===1){const[sx,sy]=getXY(touches[0]);startGesture(sx,sy);}
 },{passive:false});
 cv.addEventListener("touchmove",e=>{
   e.preventDefault();
-  if(pinch&&e.touches.length===2){movePinch(e);return;}
-  if(g&&e.touches.length===1){const[sx,sy]=getXY(e.touches[0]);moveGesture(sx,sy);}
+  const touches=e.targetTouches||e.touches;
+  if(pinch&&touches.length===2){movePinch({touches});return;}
+  if(g&&touches.length===1){const[sx,sy]=getXY(touches[0]);moveGesture(sx,sy);}
 },{passive:false});
 cv.addEventListener("touchend",e=>{
   e.preventDefault();
-  if(pinch&&e.touches.length<2)pinch=null;
-  if(g&&e.touches.length===0)endGesture();
+  const touches=e.targetTouches||e.touches;
+  if(pinch&&touches.length<2)pinch=null;
+  if(g&&touches.length===0)endGesture();
 },{passive:false});
 cv.addEventListener("touchcancel",()=>{if(g&&g.moved)endGesture();g=null;pinch=null;},{passive:false});
 /* mouse fallback */
