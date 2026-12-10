@@ -264,8 +264,9 @@ body[data-tool=layout] .bar .job .name{display:block;max-width:100%;white-space:
 body[data-tool=layout] .bar .job .name::after{content:" ⌄";color:var(--muted)}
 body[data-tool=layout] #jobsBtn{display:none}
 body.shared .bar .job .name::after{content:""}
-</style></head>
+</style><link rel="stylesheet" href="steel-field.css?v=2"><link rel="stylesheet" href="../shared/brand-orange.css?v=1"></head>
 <body>
+<div id="fieldViewer" aria-label="Plan view controls" hidden><button id="fieldRotate" class="btn" type="button">⟳ 90°</button><button id="fieldFit" class="btn" type="button">Fit</button><button id="fieldOriginal" class="btn" type="button" hidden>Original print</button><button id="fieldShow" class="btn" type="button">Show Tools</button></div>
 <canvas id="cv" aria-label="Layout drawing canvas. Use Add to place objects; Move to select and drag."></canvas><div id="layoutSaveStatus" role="status">On this device</div><div id="layoutExportStatus" role="status"></div>
 
 <div class="bar">
@@ -344,6 +345,11 @@ body.shared .bar .job .name::after{content:""}
 </div>
 
 <!-- Fan edit sheet -->
+<dialog id="steelList" aria-labelledby="steelListTitle">
+ <div class="steel-list-top"><div><h2 id="steelListTitle">Steel Punch List</h2><div id="steelJob"></div></div><button class="btn" id="steelClose" type="button">Close</button></div>
+ <table class="steel-table"><thead><tr><th scope="col">Fan #</th><th scope="col">Truss center-to-center</th></tr></thead><tbody id="steelRows"></tbody></table>
+ <div class="steel-list-tools"><button class="btn" id="steelCsv" type="button">Download CSV</button><button class="btn" id="steelPdf" type="button">Print / PDF</button></div>
+</dialog>
 <div class="scrim" id="fanScrim"></div>
 <div class="sheet" id="fanSheet">
   <div class="grab"></div>
@@ -362,7 +368,13 @@ body.shared .bar .job .name::after{content:""}
     <div class="field"><label>Daisy chain</label><input class="inp" id="fanChain" placeholder="e.g. A"></div>
     <div class="field"><label>Spot in chain</label><input class="inp" id="fanChainPos" placeholder="#" inputmode="numeric"></div>
   </div>
-  <div class="field"><label>Notes</label><textarea class="inp" id="fanNotes" placeholder="Needs FA wire, daisy chain to next bay, etc."></textarea></div>
+  <details id="fanSteel" class="field"><summary>Steel measurement <span id="fanSteelValue"></span></summary>
+ <div class="steel-fields"><label for="steelFt">Feet <small>(optional)</small></label><label for="steelIn">Inches</label><label for="steelFrac">Fraction</label>
+ <input class="inp" id="steelFt" type="number" min="0" max="500" inputmode="numeric" placeholder="ft"><input class="inp" id="steelIn" type="number" min="0" max="6000" inputmode="numeric" placeholder="in"><select class="inp" id="steelFrac"></select></div>
+ <p class="hint">Truss center-to-center. Enter total inches with feet blank, or feet plus inches. Same spacing on both angles.</p>
+ <label for="steelMount">Fan mount position (optional)</label><select class="inp" id="steelMount"><option value="">Not set</option><option value="truss">Next to truss</option><option value="center">Centered on steel</option></select>
+ <div id="steelFeedback" role="status"></div></details>
+ <div class="field"><label>Notes</label><textarea class="inp" id="fanNotes" placeholder="Needs FA wire, daisy chain to next bay, etc."></textarea></div>
   <div class="field"><label>Photos</label><div class="photostrip" id="fanPhotos"></div></div>
   <input type="file" id="fanPhotoInput" accept="image/*" style="display:none">
   <div class="field"><button class="btn" id="reloBtn">Set relocate spot →</button></div>
@@ -385,10 +397,11 @@ body.shared .bar .job .name::after{content:""}
   <h3>Menu</h3>
   <div class="mhead">Share</div>
   <div class="row"><button class="btn primary" id="mPdf">PDF</button><button class="btn" id="mShare">Image</button><button class="btn" id="mLink">Link</button></div>
+  <div class="row"><button class="btn" id="fieldPunch" type="button">Steel Punch List</button><button class="btn" id="fieldHide" type="button">Plan view</button></div>
   <div class="field"><button class="btn" id="mCsv">Fan schedule (CSV)</button></div>
   <div class="mhead">This plan</div>
   <div class="row"><button class="btn" id="mPrint">Job print…</button><button class="btn" id="mAutoFans">Auto-place fans…</button></div>
-  <div class="row"><button class="btn" id="mProject">Project details…</button><button class="btn" id="mRotate">Rotate</button></div>
+  <div class="row"><button class="btn" id="mProject">Project details…</button><button class="btn" id="mRotate">Rotate drawing…</button></div>
   <div class="row"><button class="btn" id="mRename">Rename</button><button class="btn" id="mBrands">Brands</button></div>
   <button class="btn" id="mPhoto" style="display:none;margin-bottom:10px">Adjust print / photo &amp; scale</button>
   <div class="row"><button class="btn" id="mTidy">Remove strays…</button><button class="btn danger" id="mClear">Clear plan</button></div>
@@ -641,6 +654,96 @@ body.shared .bar .job .name::after{content:""}
 <script>
 "use strict";
 (function(){
+
+
+/* Private preview additions: field steel and a reversible camera rotation. */
+let fieldAngle=0,fieldPlanOnly=false,fieldManualView=null;
+const fieldEl=id=>document.getElementById(id);
+function fieldUnrotate(x,y,a=fieldAngle){
+ const cx=cv.width/(DPR*2),cy=cv.height/(DPR*2),u=Math.cos(a),v=Math.sin(a);
+ return [cx+(x-cx)*u+(y-cy)*v,cy-(x-cx)*v+(y-cy)*u];
+}
+function fieldStartFrame(){
+ if(!fieldAngle)return false;
+ const x=cv.width/2,y=cv.height/2;
+ ctx.clearRect(0,0,cv.width,cv.height);ctx.fillStyle=TH.bg;ctx.fillRect(0,0,cv.width,cv.height);
+ ctx.save();ctx.translate(x,y);ctx.rotate(fieldAngle);ctx.translate(-x,-y);return true;
+}
+function fieldSyncViewer(){
+ const b=fieldEl("fieldOriginal");b.hidden=!S.bg||VIEWONLY;b.textContent=originalPrintOnly?"Fan Guys Layout":"Original print";
+}
+function fieldSetView(on){
+ fieldPlanOnly=on;document.body.classList.toggle("field-plan-only",on);
+ fieldEl("fieldViewer").hidden=!on;
+ if(on)fitAll();else{render();placeTopUI();}
+}
+function fieldSetup(){
+ if(typeof matchMedia!=="function")return;
+ const landscape=matchMedia("(orientation: landscape) and (max-height: 540px)");
+ const auto=()=>{if(fieldManualView==null&&fieldPlanOnly!==landscape.matches)fieldSetView(landscape.matches);};
+ const changed=()=>{fieldManualView=null;requestAnimationFrame(auto);};
+ if(landscape.addEventListener)landscape.addEventListener("change",changed);else landscape.addListener?.(changed);
+ setTimeout(auto,100);
+ fieldEl("fieldHide").onclick=()=>{closeSheet("menu");fieldManualView=true;fieldSetView(true);};
+ fieldEl("fieldShow").onclick=()=>{fieldManualView=false;fieldSetView(false);};
+ fieldEl("fieldFit").onclick=()=>fitAll();
+ fieldEl("fieldRotate").onclick=()=>{fieldAngle=(fieldAngle+Math.PI/2)%(2*Math.PI);fitAll();};
+ fieldEl("fieldOriginal").onclick=()=>fieldEl("printReference").click();
+ fieldEl("fieldPunch").onclick=()=>{closeSheet("menu");fieldShowList();};
+ fieldEl("steelClose").onclick=()=>fieldEl("steelList").close();
+ fieldEl("steelCsv").onclick=fieldExportCsv;
+ fieldEl("steelPdf").onclick=fieldPrint;
+ fieldEl("steelFrac").replaceChildren(...Array.from({length:16},(_,i)=>new Option(i?fieldFraction(i):"0",""+i)));
+}
+function fieldFraction(i){let d=16;while(i%2===0&&i>0){i/=2;d/=2;}return i+"/"+d;}
+function fieldLength(r){
+ if(!Number.isInteger(r?.truss)||r.truss<=0)return "";
+ const n=r.truss,inches=Math.floor(n/16),f=n%16?' '+fieldFraction(n%16):'';
+ return r.unit==="in"?inches+f+"″":Math.floor(inches/12)+"′ "+(inches%12)+f+"″";
+}
+function fieldBindFan(f){
+ const r=f.steel||{},ft=fieldEl("steelFt"),inch=fieldEl("steelIn"),fr=fieldEl("steelFrac"),mt=fieldEl("steelMount");
+ const spanOk=Number.isInteger(r.truss)&&r.truss>0;
+ ft.value=spanOk&&r.unit!=="in"?String(Math.floor(r.truss/192)):"";
+ inch.value=spanOk?String(r.unit==="in"?Math.floor(r.truss/16):Math.floor(r.truss/16)%12):"";
+ fr.value=spanOk?String(r.truss%16):"0";mt.value=r.mount||"";
+ fieldEl("fanSteelValue").textContent=fieldLength(r);fieldEl("steelFeedback").textContent="";
+ fieldEl("fanSteel").open=!!spanOk||!!r.mount;
+ let undoCaptured=false;
+ const update=()=>{
+   if(!ft.validity.valid||!inch.validity.valid){fieldEl("steelFeedback").textContent="Enter whole feet or inches and choose the fraction.";return false;}
+   const n=Number(ft.value)*192+Number(inch.value)*16+Number(fr.value);
+   if(n>96000){fieldEl("steelFeedback").textContent="Enter a span under 500 feet.";return false;}
+   const next={truss:n||null,unit:ft.value?"ft":"in",mount:mt.value};
+   if(JSON.stringify(f.steel)!==JSON.stringify(next)){if(!undoCaptured){pushHistory();undoCaptured=true;}f.steel=next;scheduleSave();}
+   fieldEl("fanSteelValue").textContent=fieldLength(next);fieldEl("steelFeedback").textContent="";return true;
+ };
+ for(const input of [ft,inch,fr,mt])input.onchange=update;
+}
+function fieldRows(){return sortFans().map(f=>({id:f.id,label:f.label||f.id,length:fieldLength(f.steel)}));}
+function fieldText(tag,value){const e=document.createElement(tag);e.textContent=value;return e;}
+function fieldShowList(){
+ fieldEl("steelJob").textContent=S.job||"";
+ fieldEl("steelRows").replaceChildren(...fieldRows().map(r=>{
+   const tr=document.createElement("tr"),th=document.createElement("th"),b=fieldText("button",r.label);
+   th.scope="row";b.type="button";b.className="btn fieldFanLink";b.setAttribute("aria-label","Open fan "+r.label);
+   b.onclick=()=>{fieldEl("steelList").close();const f=S.fans.find(item=>item.id===r.id);if(f)openFan(f);};
+   th.append(b);tr.append(th,fieldText("td",r.length||"—"));return tr;
+ }));
+ fieldEl("steelList").showModal();
+}
+function fieldExportCsv(){
+ const q=v=>{v=String(v);if(/^[=+@-]|^[\t\r\n]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
+ const txt="\uFEFF"+[["Fan #","Truss center-to-center"],...fieldRows().map(r=>[r.label,r.length])].map(row=>row.map(q).join(",")).join("\r\n");
+ const u=URL.createObjectURL(new Blob([txt],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=u;a.download="Steel-Punch-List.csv";a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);
+}
+function fieldPrint(){
+ const table=document.querySelector("#steelList table").cloneNode(true);
+ table.querySelectorAll("button").forEach(b=>b.replaceWith(document.createTextNode(b.textContent)));
+ const host=fieldEl("printArea");host.replaceChildren(fieldText("h3","Steel Punch List"),fieldText("p",S.job||""),table);fieldEl("steelList").close();window.print();
+}
+
+
 const FAN_R=17, SLOP=8, FAN_KEEP=2.5, LS_KEY="fanlayout.v1";
 const STATUSES=["Existing","Relocate","New","Remove"];
 const FAS=["Has","Needs","Maybe"];
@@ -1044,7 +1147,7 @@ let TH=THEMES.dark, themeMode="dark";
 addEventListener("fgt-theme-change",e=>applyTheme(e.detail));
 function applyTheme(mode){themeMode=(mode==="light")?"light":"dark";TH=THEMES[themeMode];document.documentElement.dataset.theme=themeMode;FGTStore.setItem("fgt-theme",JSON.stringify(themeMode));document.body.classList.toggle("light",themeMode==="light");try{FGTStore.setItem("lp_theme",themeMode);}catch(e){}if(typeof render==="function")render();}
 let originalPrintOnly=false;
-function render(){const sw=document.getElementById("printReference");sw.hidden=!S.bg||VIEWONLY;if(!S.bg)originalPrintOnly=false;sw.textContent=originalPrintOnly?"Fan Guys Layout":"Original print";sw.setAttribute("aria-pressed",String(originalPrintOnly));syncUnderFan();syncTaps();if(persistenceReady&&!VIEWONLY)scheduleSave();try{drawScene(ctx, view, FAN_R*DPR, DPR, true);if(calibration?.points.length){ctx.save();ctx.strokeStyle="#ff7a1a";ctx.fillStyle="#fff";ctx.lineWidth=3*DPR;const points=calibration.points.map(p=>w2s(...p));if(points.length===2){ctx.beginPath();ctx.moveTo(points[0][0]*DPR,points[0][1]*DPR);ctx.lineTo(points[1][0]*DPR,points[1][1]*DPR);ctx.stroke();}for(const [x,y] of points){ctx.beginPath();ctx.arc(x*DPR,y*DPR,8*DPR,0,7);ctx.fill();ctx.stroke();}ctx.restore();}}catch(e){console.error("render error:",e);} try{updateColReadout();}catch(e){}try{updateModeBar();}catch(e){}}
+function render(){const sw=document.getElementById("printReference");sw.hidden=!S.bg||VIEWONLY;if(!S.bg)originalPrintOnly=false;sw.textContent=originalPrintOnly?"Fan Guys Layout":"Original print";sw.setAttribute("aria-pressed",String(originalPrintOnly));fieldSyncViewer();syncUnderFan();syncTaps();if(persistenceReady&&!VIEWONLY)scheduleSave();try{const fr=fieldStartFrame();try{drawScene(ctx, view, FAN_R*DPR, DPR, true);if(calibration?.points.length){ctx.save();ctx.strokeStyle="#ff7a1a";ctx.fillStyle="#fff";ctx.lineWidth=3*DPR;const points=calibration.points.map(p=>w2s(...p));if(points.length===2){ctx.beginPath();ctx.moveTo(points[0][0]*DPR,points[0][1]*DPR);ctx.lineTo(points[1][0]*DPR,points[1][1]*DPR);ctx.stroke();}for(const [x,y] of points){ctx.beginPath();ctx.arc(x*DPR,y*DPR,8*DPR,0,7);ctx.fill();ctx.stroke();}ctx.restore();}}finally{if(fr)ctx.restore();}}catch(e){console.error("render error:",e);} try{updateColReadout();}catch(e){}try{updateModeBar();}catch(e){}}
 function gridLabel(col){
   const g=S.bayGrid; if(!g||!g.ux) return null;
   const i=Math.round((col.x-g.px)/g.ux);
@@ -1183,14 +1286,15 @@ function drawScene(c, tx, fanR, dpr, live){
   const W=c.canvas.width,H=c.canvas.height;
   const u=tx.scale*dpr;                       // world->device unit
   function P(wx,wy){return [wx*u+tx.x*dpr, wy*u+tx.y*dpr];}
-  c.clearRect(0,0,W,H); c.fillStyle=TH.bg; c.fillRect(0,0,W,H);
+  if(!live||!fieldAngle){c.clearRect(0,0,W,H); c.fillStyle=TH.bg; c.fillRect(0,0,W,H);}
 
   if(live && !bgImg){
     const step=40*u;
     if(step>10){c.strokeStyle=TH.grid;c.lineWidth=1;
       const ox=(tx.x*dpr)%step,oy=(tx.y*dpr)%step;
-      for(let x=ox;x<W;x+=step){c.beginPath();c.moveTo(x,0);c.lineTo(x,H);c.stroke();}
-      for(let y=oy;y<H;y+=step){c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke();}}
+      const m=fieldAngle?Math.ceil(Math.hypot(W,H)/step)*step:0;
+      for(let x=ox-m;x<W+m;x+=step){c.beginPath();c.moveTo(x,-m);c.lineTo(x,H+m);c.stroke();}
+      for(let y=oy-m;y<H+m;y+=step){c.beginPath();c.moveTo(-m,y);c.lineTo(W+m,y);c.stroke();}}
   }
   if(layerVisible.columns&&S.bayGrid&&showBayGrid){const g=S.bayGrid;
     c.strokeStyle="rgba(120,170,255,.30)";c.lineWidth=1*dpr;
@@ -1480,9 +1584,10 @@ function arrow(c,x1,y1,x2,y2,dpr,fanR){
 
 /* ---------- input ---------- */
 let g=null, pinch=null;
-function getXY(t){const r=cv.getBoundingClientRect();
+function fieldRawXY(t){const r=cv.getBoundingClientRect();
   const fx=r.width?innerWidth/r.width:1, fy=r.height?innerHeight/r.height:1;
   return [(t.clientX-r.left)*fx,(t.clientY-r.top)*fy];}
+function getXY(t){return fieldUnrotate(...fieldRawXY(t));}
 cv.addEventListener("touchstart",e=>{
   e.preventDefault();
   if(e.touches.length===2){if(g&&g.moved)endGesture();else g=null;startPinch(e);return;}
@@ -1509,6 +1614,7 @@ cv.addEventListener("wheel",e=>{e.preventDefault();const[mx,my]=getXY(e);const w
   view.x=mx-wm[0]*view.scale;view.y=my-wm[1]*view.scale;render();},{passive:false});
 
 function startGesture(sx,sy){
+  if(fieldPlanOnly){g={sx,sy,lx:sx,ly:sy,moved:false,drag:null,pre:null};return;}
   if(calibration){g={sx,sy,lx:sx,ly:sy,moved:false,calibration:true};return;}
   g={sx,sy,lx:sx,ly:sy,moved:false,drag:null,pre:null};
   if(VIEWONLY)return;
@@ -1578,15 +1684,19 @@ function snapWallPt(d){
   if(best&&best.d<=14){d.group.forEach(it=>{const w=it.wall;
     if(it.end===1){w.x1=best.x;w.y1=best.y;}else{w.x2=best.x;w.y2=best.y;}});render();}
 }
-function startPinch(e){const[x1,y1]=getXY(e.touches[0]),[x2,y2]=getXY(e.touches[1]);
-  const mx=(x1+x2)/2,my=(y1+y2)/2;pinch={d:Math.hypot(x2-x1,y2-y1),s:view.scale,wm:s2w(mx,my)};if(pinch.d<1)pinch.d=1;}
-function movePinch(e){const[x1,y1]=getXY(e.touches[0]),[x2,y2]=getXY(e.touches[1]);
-  const mx=(x1+x2)/2,my=(y1+y2)/2,d=Math.hypot(x2-x1,y2-y1);
-  view.scale=Math.max(.0008,Math.min(12,pinch.s*(d/pinch.d)));
-  view.x=mx-pinch.wm[0]*view.scale;view.y=my-pinch.wm[1]*view.scale;render();}
+function startPinch(e){const [x1,y1]=fieldRawXY(e.touches[0]),[x2,y2]=fieldRawXY(e.touches[1]);
+ const d=Math.hypot(x2-x1,y2-y1);pinch={d:Math.max(1,d),a:Math.atan2(y2-y1,x2-x1),angle:fieldAngle,s:view.scale,wm:s2w(...fieldUnrotate((x1+x2)/2,(y1+y2)/2)),twist:false};}
+function movePinch(e){const [x1,y1]=fieldRawXY(e.touches[0]),[x2,y2]=fieldRawXY(e.touches[1]);
+ const d=Math.hypot(x2-x1,y2-y1),raw=Math.atan2(y2-y1,x2-x1)-pinch.a,delta=Math.atan2(Math.sin(raw),Math.cos(raw));
+ if(d>24&&pinch.d>24&&Math.abs(delta)>.10)pinch.twist=true;
+ if(pinch.twist)fieldAngle=pinch.angle+delta;
+ const [mx,my]=fieldUnrotate((x1+x2)/2,(y1+y2)/2);
+ view.scale=Math.max(.0008,Math.min(12,pinch.s*(d/pinch.d)));
+ view.x=mx-pinch.wm[0]*view.scale;view.y=my-pinch.wm[1]*view.scale;render();}
 
 function handleTap(sx,sy){
   if(originalPrintOnly)return;
+  if(fieldPlanOnly){const f=fanAt(sx,sy);if(f&&!VIEWONLY)openFan(f);return;}
   const w=s2w(sx,sy);
   if(calibration){calibration.points.push(w);if(calibration.points.length===1){showBanner('Tap second end of the known distance');render();}else{try{calibrateBackground(calibration.points[0],calibration.points[1],calibration.feet);showBanner('Scale set. Verify another dimension.');}catch(err){uiAlert(err.message);}calibration=null;document.getElementById('bgpanel').classList.add('show');render();}return;}
   if(bgMode)return;
@@ -2089,6 +2199,7 @@ document.getElementById("mFit").addEventListener("click",()=>{closeSheet("layers
 
 /* ---------- fan sheet ---------- */
 function openFan(f){
+  fieldBindFan(f);
   editId=f.id;sel={kind:"fan",id:f.id};refreshCtx();render();
   document.getElementById("fanTitle").textContent=(fanIsTaz(f)?"Taz fan ":"Fan ")+(f.label?("#"+f.label):"");
   document.getElementById("airWrap").style.display=fanIsTaz(f)?"":"none";
@@ -2328,12 +2439,17 @@ function contentBounds(){
   return has?{minx,miny,maxx,maxy}:null;
 }
 function fitAll(){
-  const b=contentBounds();const top=165,bottom=220,pad=35,availH=Math.max(100,innerHeight-top-bottom),availW=Math.max(100,innerWidth-pad*2);
-  if(!b){view={x:innerWidth/2,y:top+availH/2,scale:1};render();return;}
+  const b=contentBounds(),pad=fieldPlanOnly?24:35;
+  const roomy=fieldPlanOnly||innerHeight<530;
+  const top=roomy?64:165,bottom=roomy?16:220;
+  const availH=Math.max(80,innerHeight-top-bottom),availW=Math.max(80,innerWidth-pad*2);
+  const [cx,cy]=fieldUnrotate(innerWidth/2,top+availH/2);
+  if(!b){view={x:cx,y:cy,scale:1};render();return;}
   const bw=Math.max(b.maxx-b.minx,1),bh=Math.max(b.maxy-b.miny,1);
-  view.scale=Math.max(.0008,Math.min(availW/bw,availH/bh,4));
-  view.x=innerWidth/2-(b.minx+b.maxx)/2*view.scale;
-  view.y=top+availH/2-(b.miny+b.maxy)/2*view.scale;render();
+  const u=Math.abs(Math.cos(fieldAngle)),v=Math.abs(Math.sin(fieldAngle));
+  view.scale=Math.max(.0008,Math.min(availW/(bw*u+bh*v),availH/(bw*v+bh*u),4));
+  view.x=cx-(b.minx+b.maxx)/2*view.scale;
+  view.y=cy-(b.miny+b.maxy)/2*view.scale;render();
 }
 
 /* ---------- storage ---------- */
@@ -3515,6 +3631,7 @@ document.getElementById('wizardSheet').inert=true;
 document.querySelectorAll('.sheet').forEach(el=>{el.inert=true;el.setAttribute('aria-hidden','true');el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');const h=el.querySelector('h3');if(h){if(!h.id)h.id=el.id+'Heading';el.setAttribute('aria-labelledby',h.id);const close=document.createElement('button');close.className='layout-close';close.type='button';close.textContent='×';close.setAttribute('aria-label','Close '+h.textContent);close.onclick=()=>closeSheet(el.id.replace('Sheet',''));h.appendChild(close);}});
 document.getElementById('undoBtn').setAttribute('aria-label','Undo');document.getElementById('redoBtn').setAttribute('aria-label','Redo');document.getElementById('menuBtn').setAttribute('aria-label','Layout menu');
 addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.sheet.show').forEach(el=>closeSheet(el.id.replace('Sheet','')));});
+fieldSetup();
 boot();
 })();
 </script>

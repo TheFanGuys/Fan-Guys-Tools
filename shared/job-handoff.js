@@ -108,6 +108,13 @@
    const items=el('ul');g.rows.forEach(f=>items.append(el('li','#'+f.label+' · '+[f.name,f.status,f.volt,f.control,'FA: '+f.fa].filter(Boolean).join(' · '))));
    g.devices.forEach(v=>items.append(el('li','Device: '+v)));
    list.append(items);x.append(list,el('p',summary(g)));
+   const measured=p.fans.filter(f=>Number.isInteger(f.steel?.truss)&&f.steel.truss>0||f.steel?.mount);
+   if(measured.length){
+    const pane=el('details');pane.append(el('summary','Steel measurements from Layout'));const ul=el('ul');
+    for(const f of measured){const r=f.steel,i=Math.floor((r.truss||0)/16),rem=(r.truss||0)%16;let a=rem,b=16;while(a&&a%2===0){a/=2;b/=2;}const frac=rem?' '+a+'/'+b:'';const n=r.truss?(r.unit==='in'?i+frac+'″':Math.floor(i/12)+'′ '+(i%12)+frac+'″'):'Not measured';ul.append(el('li',(f.label||f.id)+' · '+n+(r.mount==='truss'?' · Next to truss':r.mount==='center'?' · Centered on steel':'')));}
+    pane.append(ul);x.append(pane);
+   }
+
    if(g.routes.faN||g.routes.coN)x.append(el('p',[
     g.routes.faN?g.routes.faFt+' ft fire alarm':'',g.routes.coN?g.routes.coFt+' ft data / controls':''
    ].filter(Boolean).join(' · ')+' drawn on Layout. Bring those lengths into the draft, then check drops and field measurements.'));
