@@ -140,20 +140,8 @@
     });
   }
 
-  function detect(canvas) {
-    const W = canvas.width, H = canvas.height, maxDim = Math.max(W, H);
-    const px = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
-    const C = { hue: new Uint16Array(W * H), sat: new Uint8Array(W * H), val: new Uint8Array(W * H) };
-    const dark = new Uint8Array(W * H), gray = new Uint8Array(W * H), bins = new Array(24).fill(0);
-    for (let i = 0, j = 0; i < W * H; i++, j += 4) {
-      const r = px[j], g = px[j + 1], b = px[j + 2], a = px[j + 3];
-      if (a < 128) { C.val[i] = 255; continue; }
-      const [h, s, v] = rgbToHsv(r, g, b);
-      C.hue[i] = Math.round(h) % 360; C.sat[i] = Math.round(s * 255); C.val[i] = Math.round(v * 255);
-      if (s >= 0.35 && v >= 0.3) bins[Math.floor(h / 15) % 24]++;
-      if (v < 0.45 && s < 0.35) dark[i] = 1;
-      if (v < 0.75 && s < 0.18) gray[i] = 1;
-    }
+  function colorGroups(C, W, H, bins) {
+    const maxDim = Math.max(W, H);
     // candidate symbol colours: hue peaks with enough ink
     const colors = [], used = new Array(24).fill(false), minPx = W * H * 0.00003;
     for (let k = 0; k < 4; k++) {
@@ -168,7 +156,56 @@
       const fans = symbolsForHue(C, W, H, hue, maxDim);
       if (fans.length) colors.push({ hue, hex: hueHex(hue), pixels: bins[best], fans });
     }
-    colors.sort((a, b) => b.fans.length - a.fans.length || b.pixels - a.pixels);
+    return colors.sort((a, b) => b.fans.length - a.fans.length || b.pixels - a.pixels);
+  }
+
+  function detect(canvas) {
+    const W = canvas.width, H = canvas.height, maxDim = Math.max(W, H);
+    const px = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+    const C = { hue: new Uint16Array(W * H), sat: new Uint8Array(W * H), val: new Uint8Array(W * H) };
+    const dark = new Uint8Array(W * H), gray = new Uint8Array(W * H), bins = new Array(24).fill(0);
+    for (let i = 0, j = 0; i < W * H; i++, j += 4) {
+      const r = px[j], g = px[j + 1], b = px[j + 2], a = px[j + 3];
+      if (a < 128) { C.val[i] = 255; continue; }
+      const [h, s, v] = rgbToHsv(r, g, b);
+      C.hue[i] = Math.round(h) % 360; C.sat[i] = Math.round(s * 255); C.val[i] = Math.round(v * 255);
+      if (s >= 0.35 && v >= 0.3) bins[Math.floor(h / 15) % 24]++;
+      if (v < 0.45 && s < 0.35) dark[i] = 1;
+      if (v < 0.75 && s < 0.18) gray[i] = 1;
+    }
+    const nativeColors = colorGroups(C, W, H, bins);
+    let colors = nativeColors;
+    // Thin CAD strokes can break into separate islands at the full PDF raster
+    // size. Normalize the symbol pass only; keep the full-size wall geometry.
+    if (maxDim > 1700) {
+      const k = 1664 / maxDim;
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(W * k); cv.height = Math.round(H * k);
+      const g = cv.getContext('2d', { willReadFrequently: true });
+      g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+      g.drawImage(canvas, 0, 0, cv.width, cv.height);
+      const fine = g.getImageData(0, 0, cv.width, cv.height).data;
+      const count = cv.width * cv.height;
+      const small = { hue: new Uint16Array(count), sat: new Uint8Array(count), val: new Uint8Array(count) };
+      const smallBins = new Array(24).fill(0);
+      for (let i = 0, j = 0; i < count; i++, j += 4) {
+        const [h, s, v] = rgbToHsv(fine[j], fine[j + 1], fine[j + 2]);
+        small.hue[i] = Math.round(h) % 360; small.sat[i] = Math.round(s * 255); small.val[i] = Math.round(v * 255);
+        if (s >= 0.35 && v >= 0.3) smallBins[Math.floor(h / 15) % 24]++;
+      }
+      const xScale = W / cv.width, yScale = H / cv.height;
+      const repeated = colorGroups(small, cv.width, cv.height, smallBins)
+        .filter(c => c.fans.length >= 3)
+        .map(c => ({ ...c, fans: c.fans.map(f => ({ x: (f.x + .5) * xScale - .5, y: (f.y + .5) * yScale - .5, d: f.d / k })) }));
+      // Use the normalized centers when it found at least as many repeated
+      // symbols in that color. Keep native detections for very small marks.
+      colors = nativeColors.map(c => {
+        const match = repeated.find(r => hueDist(r.hue, c.hue) <= 18);
+        return match && match.fans.length >= c.fans.length ? match : c;
+      });
+      colors.push(...repeated.filter(r => !nativeColors.some(c => hueDist(r.hue, c.hue) <= 18)));
+      colors.sort((a, b) => b.fans.length - a.fans.length || b.pixels - a.pixels);
+    }
     const hz = lineRuns(dark, W, H, true, maxDim), vt = lineRuns(dark, W, H, false, maxDim);
     // tidy corners: pull line ends that run a little past (or stop a little short of) a crossing wall onto it
     const snap = maxDim * 0.02;
@@ -283,7 +320,7 @@
     const near = new Uint8Array(W * H);      // ink grown by 1 px: tolerance for thin, blurry lines
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (!ink[y * W + x]) continue;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < W && Y < H) near[Y * W + X] = 1; } }
-    c = { W, H, f, ink, near }; MCACHE.set(canvas, c); return c;
+    c = { W, H, f, ink, near, px, colorMasks: new Map() }; MCACHE.set(canvas, c); return c;
   }
   // grow a square around the tap until its edge is nearly clear of ink: that square is the symbol
   function symbolBox(M, cx, cy) {
@@ -298,8 +335,44 @@
     return best || Math.round(Math.max(W, H) * 0.02);
   }
   function rotPts(pts, a) { const c = Math.cos(a), s = Math.sin(a); return pts.map(([x, y]) => [Math.round(x * c - y * s), Math.round(x * s + y * c)]); }
+  // If the selected symbol has colored ink, fingerprint that ink alone.
+  // Nearby gray ceiling-grid lines and equipment text are not part of the fan.
+  function symbolColor(M, cx, cy) {
+    const { W, H, px } = M, bins = new Float64Array(24), counts = new Uint16Array(24);
+    const r = Math.max(6, Math.min(12, Math.round(Math.max(W, H) * .005)));
+    let total = 0;
+    for (let y = Math.max(0,cy-r); y <= Math.min(H-1,cy+r); y++)
+      for (let x = Math.max(0,cx-r); x <= Math.min(W-1,cx+r); x++) {
+        const j = 4*(y*W+x), [h,s,v] = rgbToHsv(px[j], px[j+1], px[j+2]);
+        if (s < .28 || v < .25) continue;
+        const bin = Math.floor(h / 15) % 24;
+        bins[bin] += s / (1 + Math.hypot(x-cx,y-cy)); counts[bin]++; total++;
+      }
+    if (total < 8) return M;
+    let i = 0;
+    for (let j = 1; j < 24; j++) if (bins[j] > bins[i]) i = j;
+    if (counts[i] + counts[(i+1)%24] + counts[(i+23)%24] < total*.65) return M;
+    if (M.colorMasks.has(i)) return M.colorMasks.get(i);
+    const hue = i*15+7.5, ink = new Uint8Array(W*H), near = new Uint8Array(W*H);
+    for (let p = 0, j = 0; p < ink.length; p++, j+=4) {
+      if (Math.max(px[j],px[j+1],px[j+2])-Math.min(px[j],px[j+1],px[j+2]) < 22) continue;
+      const [h,s,v] = rgbToHsv(px[j], px[j+1], px[j+2]);
+      if (s >= .24 && v >= .25 && hueDist(h,hue) <= 22) ink[p] = 1;
+    }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!ink[y*W+x]) continue;
+      for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++) {
+        const X=x+dx,Y=y+dy; if (X>=0&&X<W&&Y>=0&&Y<H) near[Y*W+X]=1;
+      }
+    }
+    const c = { W,H,f:M.f,ink,near };
+    M.colorMasks.clear(); M.colorMasks.set(i,c);
+    return c;
+  }
   function matchSymbol(canvas, tx, ty) {
-    const M = inkOf(canvas), { W, H, f, ink, near } = M;
+    const mono = inkOf(canvas);
+    const M = symbolColor(mono, Math.round(tx * mono.f), Math.round(ty * mono.f));
+    const { W, H, f, ink, near } = M;
     let cx = Math.round(tx * f), cy = Math.round(ty * f);
     // grow from the tap itself (tapping inside an open square takes the square);
     // only if that finds nothing, snap to the nearest ink so a near-miss still picks the symbol
