@@ -167,6 +167,11 @@ controls.enableDamping = true;
 scene.add(new THREE.HemisphereLight(0xdfe6f0, 0x2a2620, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 1.3); sun.position.set(0.4, 1, 0.3); scene.add(sun);
 
+// These are map overlays, not surfaces that should hide each other. Keep
+// the draw order fixed as the camera moves and let only the scene occlude them.
+const overlayDepth = { depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 };
+const overlayY = 0.25;
+const layer = { area: -4, fill: -3, ring: -2, spacing: -1 };
 const M = {
   floor: new THREE.MeshStandardMaterial({ color: 0x41464c, roughness: 0.9 }),
   wall: new THREE.MeshStandardMaterial({ color: 0x8a95a3, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
@@ -178,8 +183,8 @@ const M = {
   prod: new THREE.MeshBasicMaterial({ color: 0xF5B82E, transparent: true, opacity: 0.18, depthWrite: false }),
   dark: new THREE.MeshStandardMaterial({ color: 0x23272d, roughness: 0.5, metalness: 0.5 }),
   ghost: new THREE.MeshBasicMaterial({ color: 0xEF4444, transparent: true, opacity: 0.35, depthWrite: false }),
-  cov: new THREE.MeshBasicMaterial({ color: 0x4fa9ff, transparent: true, opacity: 0.16, depthWrite: false }),
-  ring: new THREE.MeshBasicMaterial({ color: 0x7cc4ff, transparent: true, opacity: 0.7 }),
+  cov: new THREE.MeshBasicMaterial({ color: 0x4fa9ff, transparent: true, opacity: 0.16, ...overlayDepth }),
+  ring: new THREE.MeshBasicMaterial({ color: 0x7cc4ff, transparent: true, opacity: 0.7, ...overlayDepth }),
   dev: new THREE.MeshStandardMaterial({ color: 0xF5B82E, roughness: 0.5 }),
   line: new THREE.LineBasicMaterial({ color: 0x9aa4b0 })
 };
@@ -334,7 +339,7 @@ function build() {
     } else if (fill === 'office') g.add(box(r.w, 10, r.h, M.office, 0, 5, 0));
     else if (fill === 'conveyor') g.add(box(r.w, 3, r.h, M.conveyor, 0, 1.5, 0));
     else if (fill === 'restricted' || fill === 'production') {
-      const p = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.h), fill === 'restricted' ? M.zone : M.prod); p.rotation.x = -Math.PI / 2; p.position.y = 0.07; g.add(p);
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.h), fill === 'restricted' ? M.zone : M.prod); p.rotation.x = -Math.PI / 2; p.position.y = 0.07; p.renderOrder = layer.area; g.add(p);
     }
     world.add(g);
   });
@@ -366,7 +371,7 @@ function build() {
     fanMats.set(color, mats);
     return mats;
   }
-  fans.forEach((a, i) => {
+  fans.forEach(a => {
     const G = geos(a.dia), x = X(a.x), z = Z(a.y);
     if (a.remove) {
       const d = new THREE.Mesh(G.disc, M.ghost); d.position.set(x, bladeY, z); d.rotation.x = -Math.PI / 2; world.add(d);
@@ -385,8 +390,8 @@ function build() {
       world.add(rotor); rotors.push(rotor);
       if(a.cover.radius){
         const cr=a.cover.radius;
-        const cov=new THREE.Mesh(new THREE.CircleGeometry(cr,64),M.cov);cov.rotation.x=-Math.PI/2;cov.position.set(x,0.08+i*0.001,z);covGroup.add(cov);
-        const ring=new THREE.Mesh(new THREE.RingGeometry(cr-Math.max(0.3,cr*0.008),cr,96),M.ring);ring.rotation.x=-Math.PI/2;ring.position.set(x,0.1,z);covGroup.add(ring);
+        const cov=new THREE.Mesh(new THREE.CircleGeometry(cr,64),M.cov);cov.rotation.x=-Math.PI/2;cov.position.set(x,overlayY,z);cov.renderOrder=layer.fill;covGroup.add(cov);
+        const ring=new THREE.Mesh(new THREE.RingGeometry(cr-Math.max(0.3,cr*0.008),cr,96),M.ring);ring.rotation.x=-Math.PI/2;ring.position.set(x,overlayY,z);ring.renderOrder=layer.ring;covGroup.add(ring);
       }
       if (a.moved) {
         const d = new THREE.Mesh(G.disc, M.ghost); d.rotation.x = -Math.PI / 2; d.position.set(X(a.ox), bladeY, Z(a.oy)); world.add(d);
@@ -398,8 +403,8 @@ function build() {
   const links=placementLinks(fans);
   for(const l of links){
     const color=l.tooFar?0xff8466:0xd7e8ef;
-    const gg=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(X(l.a.x),0.17,Z(l.a.y)),new THREE.Vector3(X(l.b.x),0.17,Z(l.b.y))]);
-    const line=new THREE.Line(gg,new THREE.LineDashedMaterial({color,dashSize:3,gapSize:2,transparent:true,opacity:.85}));line.computeLineDistances();spacingGroup.add(line);
+    const gg=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(X(l.a.x),overlayY,Z(l.a.y)),new THREE.Vector3(X(l.b.x),overlayY,Z(l.b.y))]);
+    const line=new THREE.Line(gg,new THREE.LineDashedMaterial({color,dashSize:3,gapSize:2,transparent:true,opacity:.85,depthWrite:false}));line.renderOrder=layer.spacing;line.computeLineDistances();spacingGroup.add(line);
   }
   sizeLabels();
   spacingGroup.visible=ui.spacing;covGroup.visible=ui.cov;lblGroup.visible=ui.lbl;
