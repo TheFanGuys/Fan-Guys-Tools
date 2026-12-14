@@ -2082,7 +2082,7 @@ async function findBuildingByAddress(){
     const lat=spot.lat, lng=spot.lng;
     setAddrStatus("Found it — checking for a building outline…");
     const r=await buildingAt(lat,lng,false);
-    if(r!=="ok"){setAddrStatus("Found the address, but no building outline is mapped here. Use Building size in feet, or walk the corners with GPS.");return;}
+    if(r!=="ok"){setAddrStatus("Found the address, but no building outline is on the maps here. Use Building size in feet, or walk the corners with GPS.");return;}
     setAddrStatus("");
     closeSheet("addr");
   }catch(e){setAddrStatus(e&&e.mapErr?"The free map servers didn't answer ("+e.message+"). Wait a minute and tap Find building again, or use Building size in feet.":"Lookup failed — check your internet. (Online lookups don't work in the in-app preview, only your published site.)");}
@@ -2129,9 +2129,7 @@ async function geocodeAddress(q){
 }
 /* the mapped building (OpenStreetMap) at a spot; standingThere = GPS: it must contain or nearly touch the spot */
 async function buildingAt(lat,lng,standingThere){
-    const oq="[out:json][timeout:25];(way(around:150,"+lat+","+lng+")[building];);out geom;";
-    const oj=await overpassQuery(oq);
-    const ways=((oj&&oj.elements)||[]).filter(e=>e.type==="way"&&e.geometry&&e.geometry.length>=4);
+    const ways=await buildingOutlinesNear(lat,lng);
     if(!ways.length)return "none";
     let primary=ways.find(w=>pointInPoly(lng,lat,w.geometry));
     if(!primary&&standingThere){   // GPS can be a little off: take the nearest building within ~60 m
@@ -2152,6 +2150,29 @@ async function buildingAt(lat,lng,standingThere){
         if(group.some(g=>near(bb(g),bb(w)))){group.push(w);used.add(w);added=true;}}}
     drawOsmBuildings(group,lat,lng);
     return "ok";
+}
+/* Outlines near a spot: OpenStreetMap first, then FEMA USA Structures (nearly every US building over 450 sq ft). */
+async function buildingOutlinesNear(lat,lng){
+  let ways=[],osmErr=null;
+  try{const oj=await overpassQuery("[out:json][timeout:25];(way(around:150,"+lat+","+lng+")[building];);out geom;");
+    ways=((oj&&oj.elements)||[]).filter(e=>e.type==="way"&&e.geometry&&e.geometry.length>=4);}catch(e){osmErr=e;}
+  if(ways.length)return ways;
+  try{ways=await femaOutlinesNear(lat,lng);}catch(e){if(osmErr)throw osmErr;throw mapErr("building outline server didn't answer");}
+  return ways;
+}
+async function femaOutlinesNear(lat,lng){
+  const url="https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/USA_Structures_View/FeatureServer/0/query?where=1%3D1"
+    +"&geometry="+lng+","+lat+"&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects"
+    +"&distance=200&units=esriSRUnit_Meter&outFields=OBJECTID&returnGeometry=true&outSR=4326&resultRecordCount=200&f=geojson";
+  const r=await fetchTimed(url,{},15000);
+  if(!r.ok)throw new Error("fema "+r.status);
+  const g=await r.json();
+  if(g&&g.error)throw new Error("fema error");
+  const out=[];
+  for(const f of (g&&g.features)||[]){const gm=f.geometry;if(!gm)continue;
+    const polys=gm.type==="Polygon"?[gm.coordinates]:gm.type==="MultiPolygon"?gm.coordinates:[];
+    for(const p of polys){const ring=p&&p[0];if(ring&&ring.length>=4)out.push({type:"way",geometry:ring.map(c=>({lat:c[1],lon:c[0]}))});}}
+  return out;
 }
 /* By GPS: find where you are and map the building you're standing in */
 function findBuildingHere(){
