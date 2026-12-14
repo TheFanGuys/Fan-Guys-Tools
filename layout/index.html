@@ -2104,11 +2104,25 @@ async function overpassQuery(q){
   }
   throw mapErr(why);
 }
+/* US Census address lookup: covers rural county roads that OpenStreetMap misses. No CORS, so it is called as JSONP. */
+function jsonp(url,ms){return new Promise((res,rej)=>{
+  const cb="__fgGeo"+Date.now()+Math.floor(Math.random()*1e6),sc=document.createElement("script");
+  const done=()=>{clearTimeout(t);try{delete window[cb];}catch(e){window[cb]=undefined;}sc.remove();};
+  const t=setTimeout(()=>{done();rej(new Error("timeout"));},ms);
+  window[cb]=d=>{done();res(d);};sc.onerror=()=>{done();rej(new Error("load"));};
+  sc.src=url+(url.includes("?")?"&":"?")+"format=jsonp&callback="+cb;document.head.appendChild(sc);});}
+/* spell out road abbreviations the map search doesn't understand */
+function spellRoad(q){return q.replace(/\bCo\.?\s*Rd\.?(?=\s|,|$)/gi,"County Road").replace(/\bC\.?R\.?\s+(?=\d)/g,"County Road ")
+  .replace(/\bF\.?M\.?\s+(?=\d)/g,"Farm to Market Road ").replace(/\bHwy\.?(?=\s|,|$)/gi,"Highway").replace(/\bSt Hwy\b/gi,"State Highway");}
 async function geocodeAddress(q){
   let reached=false;
-  try{const r=await fetchTimed("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q="+encodeURIComponent(q),{headers:{Accept:"application/json"}},12000);
+  try{const d=await jsonp("https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?benchmark=Public_AR_Current&address="+encodeURIComponent(q),12000);
+    reached=true;const m=d&&d.result&&d.result.addressMatches&&d.result.addressMatches[0];
+    if(m&&m.coordinates)return{lat:+m.coordinates.y,lng:+m.coordinates.x};}catch(e){}
+  const q2=spellRoad(q);
+  try{const r=await fetchTimed("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q="+encodeURIComponent(q2),{headers:{Accept:"application/json"}},12000);
     if(r.ok){reached=true;const g=await r.json();if(g&&g.length)return{lat:parseFloat(g[0].lat),lng:parseFloat(g[0].lon)};}}catch(e){}
-  try{const r=await fetchTimed("https://photon.komoot.io/api/?limit=1&q="+encodeURIComponent(q),{},12000);
+  try{const r=await fetchTimed("https://photon.komoot.io/api/?limit=1&q="+encodeURIComponent(q2),{},12000);
     if(r.ok){reached=true;const g=await r.json();const f=g&&g.features&&g.features[0];if(f&&f.geometry)return{lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0]};}}catch(e){}
   if(!reached)throw mapErr("address lookup servers didn't answer");
   return null;
