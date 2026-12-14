@@ -2077,22 +2077,46 @@ async function findBuildingByAddress(){
   if(!q){setAddrStatus("Type an address first.");return;}
   setAddrStatus("Looking up address…");
   try{
-    const geoRes=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(q),{headers:{Accept:"application/json"}});
-    const gj=await geoRes.json();
-    if(!gj||!gj.length){setAddrStatus("Couldn't find that address. Check spelling, or try the street + city.");return;}
-    const lat=parseFloat(gj[0].lat), lng=parseFloat(gj[0].lon);
+    const spot=await geocodeAddress(q);
+    if(!spot){setAddrStatus("Couldn't find that address. Check spelling, or try the street + city.");return;}
+    const lat=spot.lat, lng=spot.lng;
     setAddrStatus("Found it — checking for a building outline…");
     const r=await buildingAt(lat,lng,false);
     if(r!=="ok"){setAddrStatus("Found the address, but no building outline is mapped here. Use Building size in feet, or walk the corners with GPS.");return;}
     setAddrStatus("");
     closeSheet("addr");
-  }catch(e){setAddrStatus("Lookup failed — check your internet. (Online lookups don't work in the in-app preview, only your published site.)");}
+  }catch(e){setAddrStatus(e&&e.mapErr?"The free map servers didn't answer ("+e.message+"). Wait a minute and tap Find building again, or use Building size in feet.":"Lookup failed — check your internet. (Online lookups don't work in the in-app preview, only your published site.)");}
+}
+/* Free map servers get busy or block traffic, so try a backup before giving up. */
+const OVERPASS_SERVERS=["https://overpass-api.de/api/interpreter","https://ovp.dresel.systems/api-na/interpreter","https://overpass.private.coffee/api/interpreter"];
+function mapErr(msg){const e=new Error(msg);e.mapErr=true;return e;}
+async function fetchTimed(url,opts,ms){const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms);try{return await fetch(url,Object.assign({},opts,{signal:ctl.signal}));}finally{clearTimeout(t);}}
+async function overpassQuery(q){
+  let why="no server answered";
+  for(const url of OVERPASS_SERVERS){
+    try{
+      const r=await fetchTimed(url,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q)},20000);
+      if(!r.ok){why="server busy, code "+r.status;continue;}
+      const j=await r.json();
+      if(j&&j.remark&&/runtime error|timed out|out of memory/i.test(j.remark)&&!(j.elements||[]).length){why="server overloaded";continue;}
+      return j;
+    }catch(e){why=e&&e.name==="AbortError"?"server timed out":"couldn't reach the server";}
+  }
+  throw mapErr(why);
+}
+async function geocodeAddress(q){
+  let reached=false;
+  try{const r=await fetchTimed("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q="+encodeURIComponent(q),{headers:{Accept:"application/json"}},12000);
+    if(r.ok){reached=true;const g=await r.json();if(g&&g.length)return{lat:parseFloat(g[0].lat),lng:parseFloat(g[0].lon)};}}catch(e){}
+  try{const r=await fetchTimed("https://photon.komoot.io/api/?limit=1&q="+encodeURIComponent(q),{},12000);
+    if(r.ok){reached=true;const g=await r.json();const f=g&&g.features&&g.features[0];if(f&&f.geometry)return{lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0]};}}catch(e){}
+  if(!reached)throw mapErr("address lookup servers didn't answer");
+  return null;
 }
 /* the mapped building (OpenStreetMap) at a spot; standingThere = GPS: it must contain or nearly touch the spot */
 async function buildingAt(lat,lng,standingThere){
     const oq="[out:json][timeout:25];(way(around:150,"+lat+","+lng+")[building];);out geom;";
-    const opRes=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",headers:{"Content-Type":"text/plain"},body:oq});
-    const oj=await opRes.json();
+    const oj=await overpassQuery(oq);
     const ways=((oj&&oj.elements)||[]).filter(e=>e.type==="way"&&e.geometry&&e.geometry.length>=4);
     if(!ways.length)return "none";
     let primary=ways.find(w=>pointInPoly(lng,lat,w.geometry));
@@ -2126,7 +2150,7 @@ function findBuildingHere(){
       const r=await buildingAt(lat,lng,true);hideBanner();
       if(r==="ok"){showBanner("Building outline from the map. Drag a corner if anything's off, then Done.");setTimeout(hideBanner,5000);}
       else uiConfirm("No mapped building where you're standing"+(acc>150?" (your GPS is rough right now: ±"+acc+" ft)":"")+". Walk the outside corners with GPS instead?",()=>startGPSCorners(),"Walk corners");
-    }catch(e){hideBanner();uiAlert("Couldn't reach the map. Check your signal and try again, or use Building size in feet.");}
+    }catch(e){hideBanner();uiAlert(e&&e.mapErr?"The free map servers didn't answer ("+e.message+"). Wait a minute and try again, or use Building size in feet.":"Couldn't reach the map. Check your signal and try again, or use Building size in feet.");}
   },e=>{hideBanner();uiAlert(e.code===1?"Location is blocked for this app. Allow it in Settings → Privacy & Security → Location Services → Safari Websites, then try again.":"Couldn't get your location. Step outside or near a door and try again.");},
   {enableHighAccuracy:true,timeout:20000,maximumAge:5000});
 }
