@@ -6,6 +6,7 @@
 <script src="../shared/fgt.js" data-tool="layout"></script>
 <script src="../shared/jspdf.js"></script>
 <script src="print-import.js"></script>
+<script src="fan-card-data.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fan Layout</title>
@@ -2781,7 +2782,7 @@ document.getElementById("mPhoto").addEventListener("click",()=>{closeSheet("menu
 
 /* ---------- 3D view (layout/3d.html in a full-screen frame) ---------- */
 let v3dFrame=null;
-function plan3D(){return clone({job:S.job,planId:readStore().current,fans:S.fans,walls:S.walls,columns:S.columns,racking:S.racking,rooms:S.rooms,devices:S.devices,brands:S.brands,h3d:S.h3d||null});}
+function plan3D(){return clone({job:S.job,planId:readStore().current,storeJobId:FGTStore.current()?.id||null,readOnly:VIEWONLY,fans:S.fans,walls:S.walls,columns:S.columns,racking:S.racking,rooms:S.rooms,devices:S.devices,brands:S.brands,h3d:S.h3d||null});}
 function open3D(){
   if(v3dFrame)return;
   try{saveAll();}catch(e){}
@@ -2801,6 +2802,16 @@ addEventListener("message",e=>{
     v3dFrame.contentWindow.postMessage({type:"fg3d-load",plan},location.origin);
   }else if(t==="fg3d-heights"&&e.data.h3d){
     apply3DSettings(e.data.h3d,e.data.fanSizes);
+  }else if(t==="fg3d-fan-edit"){
+    const d=e.data, f=S.fans.find(f=>f.id===d.id);
+    const canSave=!!(persistenceReady&&storageOK&&!VIEWONLY&&f&&d.job===S.job&&d.planId===readStore().current&&d.storeJobId===FGTStore.current()?.id&&FG3DFanCard.clean(d.edit));
+    let ok=false;
+    if(canSave){
+      const previous={notes:f.notes,steel:f.steel};pushHistory();
+      FG3DFanCard.apply(f,d.edit);ok=saveAll();
+      if(!ok){Object.assign(f,previous);undoStack.pop();refreshUndo();}
+    }
+    v3dFrame.contentWindow.postMessage({type:"fg3d-fan-saved",request:d.request,ok},location.origin);
   }else if(t==="fg3d-close")close3D();
 });
 document.getElementById("view3dBtn").addEventListener("click",open3D);
@@ -2978,7 +2989,17 @@ function apply3DSettings(h,fanSizes){
   }
   scheduleSave();
 }
-addEventListener("pageshow",()=>{take3DHeights();render();});
+addEventListener("pageshow",e=>{
+  // A restored 2D page still has the pre-3D in-memory fan objects.
+  if(e.persisted&&!VIEWONLY){
+    const saved=readStore().jobs[S.job];
+    if(saved?.fans)for(const f of S.fans){
+      const row=saved.fans.find(x=>x.id===f.id);
+      if(row){f.notes=row.notes;f.steel=row.steel;}
+    }
+  }
+  take3DHeights();render();
+});
 
 /* ---------- Build plan from a job print ---------- */
 async function closePdf(pdf){try{if(pdf.destroy)await pdf.destroy();else if(pdf.loadingTask&&pdf.loadingTask.destroy)await pdf.loadingTask.destroy();else if(pdf.cleanup)await pdf.cleanup();}catch(e){}}
