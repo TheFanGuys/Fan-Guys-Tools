@@ -18,6 +18,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .bar .t b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .ib{flex:0 0 auto;height:40px;min-width:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-weight:700;font-size:14px}
 .ib[aria-pressed=true]{background:var(--amber);border-color:var(--amber);color:#111}
+.compareInfo{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 112px);display:flex;align-items:center;gap:8px;pointer-events:none;font-size:11px;font-weight:700;color:#f2e9db}.compareInfo span{max-width:min(100%,480px);background:#101820e8;padding:5px 8px;border-radius:6px}.compareInfo span:empty{display:none}
+@media(max-width:550px){.toggles .ib{padding:0 7px;font-size:12px;min-width:40px}.compareInfo{top:calc(env(safe-area-inset-top) + 111px)}}
+@media(max-width:350px){.compareInfo{top:calc(env(safe-area-inset-top) + 156px)}}
 .toggles{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 60px);display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 20px)}
 .panel{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 60px);width:340px;max-height:calc(100dvh - env(safe-area-inset-top) - 76px);overflow:auto;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:16px;padding:10px 14px 14px}
 .fold{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:40px;padding:0 2px;background:none;border:0;color:var(--text);font-weight:800;font-size:15px}
@@ -52,6 +55,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-
 <div class="bar">
   <button class="ib" id="close" aria-label="Back to 2D plan">‹ 2D</button>
   <div class="t"><small>3D VIEW</small><b id="job">Plan</b></div>
+  <button class="ib" id="quality" aria-label="Switch between Classic and Upgraded 3D" aria-pressed="true">Upgraded</button>
   <button class="ib" id="top" aria-pressed="false">Top</button>
 </div>
 <div class="toggles">
@@ -59,7 +63,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-
   <button class="ib" id="tSpacing" aria-pressed="true">Spacing</button>
   <button class="ib" id="tLbl" aria-pressed="true">Numbers</button>
   <button class="ib" id="tSpin" aria-pressed="true">Spin</button>
+  <button class="ib" id="tFlow" aria-pressed="false" hidden>Airflow</button>
 </div>
+<div class="compareInfo"><span id="visualNote" aria-live="polite"></span></div>
 
 <section class="panel" id="panel" data-fg-keyboard-anchor="bottom" aria-label="3D settings and checks">
   <button class="fold" id="fold" aria-expanded="true"><span>Heights &amp; checks</span><i aria-hidden="true">▾</i></button>
@@ -88,6 +94,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-
 /* Back to 2D works even if 3D can't start. */
 window.fg3dBack=function(){
   if(window.parent!==window){try{window.parent.postMessage({type:'fg3d-close'},location.origin);}catch(e){}return;}
+  if(new URLSearchParams(location.search).get('sample')==='compare'){location.replace('3d.html?sample=compare');return;}
   if(history.length>1&&document.referrer&&document.referrer.indexOf('/layout/')>-1)history.back();else location.replace('index.html'+(location.hash||''));
 };
 document.getElementById('close').addEventListener('click',function(){window.fg3dBack();});
@@ -103,10 +110,12 @@ const $ = id => document.getElementById(id);
 const parentWin = window.parent !== window ? window.parent : null;
 const send = msg => {
   if (parentWin) { parentWin.postMessage(msg, location.origin); return; }
+  if (demo) return;
   if (msg.type === 'fg3d-heights') { try { sessionStorage.setItem('fg3d-heights', JSON.stringify({ job:P&&P.job,planId:P&&P.planId,h3d:msg.h3d,fanSizes:msg.fanSizes })); } catch (e) {} }
   else if (msg.type === 'fg3d-close') window.fg3dBack();
 };
 
+const demo = new URLSearchParams(location.search).get('sample') === 'compare' && !parentWin;
 let P = null;                          // plan from Layout
 let H = { ceil: 32, drop: 6, rack: 20 };
 let coverageType="cooling",sizeEdits=new Map();
@@ -152,6 +161,8 @@ function placementLinks(fans){
  });
  return out;
 }
+let upgraded = true, flowOn = false, airflow = null;
+if(demo){document.getElementById('close').hidden=true;}
 const ui = { cov: true, spacing: true, lbl: true, spin: !matchMedia('(prefers-reduced-motion: reduce)').matches, top: false };
 $('tSpin').setAttribute('aria-pressed', ui.spin);
 
@@ -166,6 +177,9 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 scene.add(new THREE.HemisphereLight(0xdfe6f0, 0x2a2620, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 1.3); sun.position.set(0.4, 1, 0.3); scene.add(sun);
+const fill = new THREE.DirectionalLight(0x9ac8ff, 1.1);
+fill.position.set(-0.8, 0.65, -0.6); scene.add(fill);
+const classicBackground = new THREE.Color(0x0e1117), premiumBackground = new THREE.Color(0x202e3e);
 
 // These are map overlays, not surfaces that should hide each other. Keep
 // the draw order fixed as the camera moves and let only the scene occlude them.
@@ -186,7 +200,14 @@ const M = {
   cov: new THREE.MeshBasicMaterial({ color: 0x4fa9ff, transparent: true, opacity: 0.16, ...overlayDepth }),
   ring: new THREE.MeshBasicMaterial({ color: 0x7cc4ff, transparent: true, opacity: 0.7, ...overlayDepth }),
   dev: new THREE.MeshStandardMaterial({ color: 0xF5B82E, roughness: 0.5 }),
-  line: new THREE.LineBasicMaterial({ color: 0x9aa4b0 })
+  line: new THREE.LineBasicMaterial({ color: 0x9aa4b0 }),
+  concrete: new THREE.MeshStandardMaterial({color:0x879098,roughness:.95}),
+  painted: new THREE.MeshStandardMaterial({color:0xa0b6c5,roughness:.68,metalness:.14,transparent:true,opacity:.22,side:THREE.DoubleSide,depthWrite:false}),
+  frame: new THREE.MeshStandardMaterial({color:0x465565,roughness:.53,metalness:.22}),
+  iron: new THREE.MeshStandardMaterial({color:0x273444,roughness:.52,metalness:.15}),
+  alloy: new THREE.MeshStandardMaterial({color:0xdbe6eb,roughness:.37,metalness:.23}),
+  orange: new THREE.MeshStandardMaterial({color:0xff680a,roughness:.5,emissive:0xff6200,emissiveIntensity:.18}),
+  diffuser: new THREE.MeshStandardMaterial({color:0x384a59,roughness:.67,metalness:.12})
 };
 const sharedMaterials = new Set(Object.values(M));
 const world = new THREE.Group(); scene.add(world);
@@ -278,7 +299,76 @@ function fanList() {
   });
 }
 
+// Render-only comparison. Plan coordinates and manufacturer calculations are shared.
+function beam(g,a,b,width,depth,mat){
+  const from=new THREE.Vector3(...a),to=new THREE.Vector3(...b);
+  const d=to.clone().sub(from);
+  if(d.lengthSq()<1e-6)return;
+  const mid=from.clone().addScaledVector(d,.5);
+  const m=box(width,d.length(),depth,mat,mid.x,mid.y,mid.z);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());g.add(m);
+}
+function sampleRoof(fw,fd,y){
+  const g=new THREE.Group(),w=Math.max(12,(fw-20)/2),d=Math.max(12,(fd-20)/2);
+  // Decorative structure for the sample only. Never infer trusses on a job.
+  for(let k=0;k<5;k++){
+    const z=-d+k*d/2;
+    const yp=t=>y-Math.abs(t)*1.6;
+    for(let i=0;i<10;i++){
+      const u=-1+i*.2,v=u+.2,a=u*w,b=v*w;
+      beam(g,[a,yp(u),z],[b,yp(v),z],.24,.24,M.frame);
+      beam(g,[a,y-3.5,z],[b,y-3.5,z],.22,.22,M.frame);
+      beam(g,i%2?[a,y-3.5,z]:[a,yp(u),z],i%2?[b,yp(v),z]:[b,y-3.5,z],.15,.15,M.frame);
+    }
+  }
+  for(let i=0;i<7;i++){const t=-1+i/3;beam(g,[t*w,y-Math.abs(t)*1.6,-d],[t*w,y-Math.abs(t)*1.6,d],.18,.18,M.frame);}
+  world.add(g);
+}
+function installAirflow(fans,y){
+  const active=fans.filter(a=>!a.remove).slice(0,80);
+  const strands=18, len=active.length*strands;
+  if(!len)return;
+  const geo=new THREE.BufferGeometry();
+  const pos=new Float32Array(len*3), color=new Float32Array(len*3);
+  for(let i=0;i<len;i++){color.set([.27,.74,1],i*3);}
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('color',new THREE.BufferAttribute(color,3));
+  const material=new THREE.PointsMaterial({size:.65,vertexColors:true,opacity:.66,transparent:true,depthWrite:false});
+  const points=new THREE.Points(geo,material);points.frustumCulled=false;world.add(points);
+  airflow={active, strands, y, points, pos, phase:0};
+  airflowStep(0);
+}
+function airflowStep(dt){
+  if(!airflow)return;
+  const {active,strands,points,pos,y}=airflow;
+  points.visible=upgraded&&flowOn&&!ui.top;
+  if(!points.visible)return;
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)airflow.phase=(airflow.phase+dt*.27)%1;
+  active.forEach((a,j)=>{
+    for(let i=0;i<strands;i++){
+      const q=(airflow.phase+i*.61803399)%1, angle=i*2.39996323, tail=Math.max(0,(q-.69)/.31);
+      const r=a.dia*(.20 + .12*q + .48*tail), at=(j*strands+i)*3;
+      pos[at]=X(a.x)+Math.cos(angle)*r;
+      pos[at+1]=Math.max(.8,y*(1-q/.76));
+      pos[at+2]=Z(a.y)+Math.sin(angle)*r;
+    }
+  });points.geometry.attributes.position.needsUpdate=true;
+}
+function visualState(){
+  const mode=upgraded&&!ui.top;
+  $('quality').textContent=upgraded?'Upgraded':'Classic';
+  $('quality').setAttribute('aria-pressed',String(upgraded));
+  $('tFlow').hidden=!mode;
+  $('tFlow').setAttribute('aria-pressed',String(flowOn&&mode));
+  $('visualNote').textContent=mode&&flowOn?'Airflow illustration only · not a prediction':mode&&demo?'Example trusses · visual reference only':demo?'Same sample plan · switch Classic / Upgraded to compare':'';
+  scene.background=mode?premiumBackground:classicBackground;
+  sun.intensity=mode?2:1.3;
+  sun.color.setHex(mode?0xffead5:0xffffff);
+  fill.visible=mode;
+}
 function build() {
+  visualState(); airflow=null;
+  const detailed=upgraded&&!ui.top;
   world.remove(covGroup, lblGroup, spacingGroup);
   clear(world); clear(covGroup); clear(lblGroup); clear(spacingGroup); rotors = [];
   world.add(covGroup, lblGroup, spacingGroup);
@@ -299,17 +389,19 @@ function build() {
 
   // floor
   const fw = (maxx - minx) + 20, fd = (maxy - miny) + 20;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(fw, fd), M.floor); floor.rotation.x = -Math.PI / 2; world.add(floor);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(fw, fd), detailed?M.concrete:M.floor); floor.rotation.x = -Math.PI / 2; world.add(floor);
   const step = span > 400 ? 20 : 10, gp = [];
   for (let x = -fw / 2; x <= fw / 2; x += step) gp.push(x, 0.04, -fd / 2, x, 0.04, fd / 2);
   for (let z = -fd / 2; z <= fd / 2; z += step) gp.push(-fw / 2, 0.04, z, fw / 2, 0.04, z);
   const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3));
-  world.add(new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ color: 0x565e68 })));
+  world.add(new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ color: detailed?0x77828b:0x565e68 })));
+
+  if(detailed&&demo)sampleRoof(fw,fd,ceil);
 
   // walls
   walls.forEach(w => {
     const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1); if (len < 0.1) return;
-    const m = box(len, ceil, 0.7, M.wall, X((w.x1 + w.x2) / 2), ceil / 2, Z((w.y1 + w.y2) / 2));
+    const m = box(len, ceil, 0.7, detailed?M.painted:M.wall, X((w.x1 + w.x2) / 2), ceil / 2, Z((w.y1 + w.y2) / 2));
     m.rotation.y = -Math.atan2(w.y2 - w.y1, w.x2 - w.x1); world.add(m);
     const top = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(X(w.x1), ceil, Z(w.y1)), new THREE.Vector3(X(w.x2), ceil, Z(w.y2))]);
     world.add(new THREE.Line(top, M.line));
@@ -352,7 +444,7 @@ function build() {
   const geos = dia => {
     if (geoCache[dia]) return geoCache[dia];
     const R = dia / 2, hubR = Math.max(0.5, dia * 0.045), len = R - hubR - 0.1, chord = THREE.MathUtils.clamp(dia * 0.028, 0.35, 0.62);
-    const blade = new THREE.ExtrudeGeometry(airfoil(chord, chord * 0.14), { depth: len, bevelEnabled: false, curveSegments: 8 });
+    const blade = new THREE.ExtrudeGeometry(airfoil(chord, chord * 0.14), { depth: len, bevelEnabled: false, curveSegments: detailed?5:8 });
     blade.translate(0, 0, hubR - 0.05);
     return geoCache[dia] = { blade, hub: new THREE.CylinderGeometry(hubR, hubR, 0.55, 28), motor: new THREE.CylinderGeometry(hubR * 0.7, hubR * 0.7, 1.4, 20),
       disc: new THREE.CircleGeometry(R, 40) };
@@ -380,12 +472,31 @@ function build() {
       const motor = new THREE.Mesh(G.motor, M.dark); motor.position.set(x, bladeY + 1.3, z); world.add(motor);
       const rotor = new THREE.Group(); rotor.position.set(x, bladeY, z);
       const mats = fanMaterials(a.color);
-      rotor.add(new THREE.Mesh(G.hub, mats.hub));
-      const nb = coverageFamily(a.name) ? 5 : 8;
+      rotor.add(new THREE.Mesh(G.hub, detailed?M.alloy:mats.hub));
+      const family=coverageFamily(a.name);
+      if(detailed){
+        const hr=Math.max(.5,a.dia*.045);
+        const cap=new THREE.Mesh(new THREE.CylinderGeometry(hr*.58,hr*.67,.24,16),M.iron);cap.position.y=-.36;rotor.add(cap);
+        const collar=new THREE.Mesh(new THREE.CylinderGeometry(hr*.68,hr*.82,.29,16),M.alloy);collar.position.set(x,bladeY+.79,z);world.add(collar);
+        const mountY=ceil-.13;
+        world.add(box(hr*1.1,.20,hr*.91,M.frame,x,mountY,z));
+        if(family==='chill'){
+          // Recognizable separate fixed diffuser, not exact mounting geometry.
+          const dy=bladeY+Math.min(2.8,Math.max(1.0,(ceil-bladeY)*.64));
+          const body=new THREE.Mesh(new THREE.CylinderGeometry(hr*1.56,hr*2.27,.54,24,1,true),M.diffuser);
+          body.material.side=THREE.DoubleSide;body.position.set(x,dy,z);world.add(body);
+          const lip=new THREE.Mesh(new THREE.TorusGeometry(hr*2.24,.075,5,24),M.alloy);
+          lip.rotation.x=Math.PI/2;lip.position.set(x,dy-.25,z);world.add(lip);
+        }
+      }
+      const nb = family ? 5 : 8;
+      const lead=detailed&&family?new THREE.BoxGeometry(.071,.062,Math.max(.05,a.dia/2-Math.max(.5,a.dia*.045)-.2)):null;
       for (let b = 0; b < nb; b++) {
         const arm = new THREE.Group(); arm.rotation.y = b * Math.PI * 2 / nb;
-        const pitch = new THREE.Group(); pitch.rotation.z = -0.17; arm.add(pitch);
-        pitch.add(new THREE.Mesh(G.blade, mats.blade)); rotor.add(arm);
+        const pitch = new THREE.Group(); pitch.rotation.z = detailed&&family ? -THREE.MathUtils.degToRad(20) : -0.17; arm.add(pitch);
+        pitch.add(new THREE.Mesh(G.blade, detailed&&family?M.alloy:mats.blade));
+        if(lead){const edge=new THREE.Mesh(lead,M.orange);edge.position.set(-THREE.MathUtils.clamp(a.dia*.028,.35,.62)*.43,.012,(a.dia/2+Math.max(.5,a.dia*.045))*.5);pitch.add(edge);}
+        rotor.add(arm);
       }
       world.add(rotor); rotors.push(rotor);
       if(a.cover.radius){
@@ -400,6 +511,7 @@ function build() {
     const t = tag(a.label || '?', a.remove ? '#EF4444' : a.color);
     t.position.set(x, bladeY + 2.15, z); lblGroup.add(t);
   });
+  if(detailed&&flowOn)installAirflow(fans,bladeY);
   const links=placementLinks(fans);
   for(const l of links){
     const color=l.tooFar?0xff8466:0xd7e8ef;
@@ -535,7 +647,9 @@ toggle('tCov', 'cov', () => covGroup.visible = ui.cov);
 toggle('tSpacing', 'spacing', () => spacingGroup.visible = ui.spacing);
 toggle('tLbl', 'lbl', () => lblGroup.visible = ui.lbl);
 toggle('tSpin', 'spin');
-toggle('top', 'top', frame);
+toggle('top', 'top', () => {if(P)build();else visualState();frame();});
+$('quality').addEventListener('click',()=>{upgraded=!upgraded;if(P)build();else visualState();});
+$('tFlow').addEventListener('click',()=>{flowOn=!flowOn;if(P)build();else visualState();});
 $('fold').addEventListener('click', () => {
   const closed = !$('panel').classList.contains('closed');
   $('panel').classList.toggle('closed', closed); $('fold').setAttribute('aria-expanded', !closed);
@@ -545,7 +659,7 @@ if (innerWidth < 700) { $('panel').classList.add('closed'); $('fold').setAttribu
 /* ----- plan in ----- */
 function loadPlan(plan) {
   P=plan||{};sizeEdits=new Map();
-  if(!parentWin){try{
+  if(!parentWin&&!demo){try{
     const pending=JSON.parse(sessionStorage.getItem("fg3d-heights")||"null");
     if(pending&&pending.job===P.job&&pending.planId===P.planId){
       P.h3d=pending.h3d;
@@ -570,15 +684,24 @@ fillInputs();
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
-  if (ui.spin) for (const r of rotors) r.rotation.y -= 0.9 * dt;
-  controls.update(); renderer.render(scene, camera);
+  if (ui.spin && !document.hidden) for (const r of rotors) r.rotation.y -= 0.9 * dt;
+  airflowStep(dt); controls.update(); renderer.render(scene, camera);
 });
 window.fg3dStarted = true;
 if (parentWin) send({ type: 'fg3d-ready' });
 else {
   let plan = null;
   try { plan = JSON.parse(sessionStorage.getItem('fg3d-plan') || 'null'); } catch (e) {}
-  if (plan) loadPlan(plan); else window.fg3dFail('no plan was handed over. Go back and tap 3D again.');
+  if(demo){
+    // Synthetic plan; does not load customer records or write demo edits.
+    loadPlan({job:'Warehouse comparison',planId:'visual-sample',h3d:{ceil:34,drop:7,rack:15},
+      walls:[{x1:0,y1:0,x2:210,y2:0},{x1:210,y1:0,x2:210,y2:130},{x1:210,y1:130,x2:0,y2:130},{x1:0,y1:130,x2:0,y2:0}],
+      columns:[{x:0,y:0},{x:210,y:0},{x:0,y:65},{x:210,y:65},{x:0,y:130},{x:210,y:130}],
+      brands:[{name:'Z-Tech',color:'#ff771e'},{name:'Z-Chill',color:'#59b9e8'}],
+      fans:[{id:'tech',x:62,y:64,label:'1',dia:'24',brand:0},{id:'chill',x:148,y:64,label:'2',dia:'24',brand:1}],
+      racking:[{x:15,y:14,w:182,h:24,fill:'rack',depth:7,aisle:6},{x:15,y:99,w:182,h:22,fill:'rack',depth:7,aisle:6}]});
+    ui.cov=false;$('tCov').setAttribute('aria-pressed','false');covGroup.visible=false;
+  }else if (plan) loadPlan(plan); else window.fg3dFail('no plan was handed over. Go back and tap 3D again.');
 }
 }
 </script>
