@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Layout 3D</title>
+<script src="../shared/store.js"></script>
+<script src="fan-card-data.js"></script>
 <style>
 /* 3D view of the current Layout plan. Opened full-screen by layout/index.html in an iframe.
    Gets the plan by postMessage; sends back heights and close. three.js is bundled in ./vendor for offline use. */
@@ -48,6 +50,23 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-
   .panel{left:8px;right:8px;top:auto;bottom:calc(env(safe-area-inset-bottom) + 8px);width:auto;max-height:50dvh}
   .read b{font-size:18px}
 }
+
+#fanCard{position:fixed;inset:auto 10px max(10px,env(safe-area-inset-bottom));width:min(490px,calc(100% - 20px));max-height:calc(100dvh - 28px);overflow:auto;overscroll-behavior:contain;margin:0 auto;padding:16px;color:var(--text);background:#171c26;border:1px solid #44515f;border-radius:15px;box-shadow:0 14px 40px #0008;color-scheme:dark}
+#fanCard::backdrop{background:#05080b48}
+#fanCard label{display:block;font-size:13px;color:#c1cad6;font-weight:650;margin-bottom:4px}
+.fcHead,.fcFoot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fcHead h2{font-size:22px;line-height:1.15;margin:0}
+.fcHead p{margin:4px 0 0;color:#c1cad6}
+.fcDetails{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.fcDetails div{border-top:1px solid #3b4859;padding-top:6px}
+.fcDetails dt{color:#bdc8d5;font-size:12px}.fcDetails dd{margin:2px 0 0;font-weight:700;overflow-wrap:anywhere}
+#fanCard input,#fanCard select,#fanCard textarea{width:100%;min-height:44px;padding:8px;border:1px solid #4c5b70;border-radius:7px;background:#0e141e;color:var(--text);font:inherit;font-size:16px}
+#fanCard textarea{resize:vertical;min-height:70px} .fcSteel{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:8px;margin:6px 0 8px}
+#fanCard legend{padding:0;font-weight:750} #fanCard fieldset{margin:12px 0 0;padding:0;border:0}
+.fcFoot{position:sticky;bottom:-16px;padding:10px 0;background:#171c26;margin-top:8px}.fcFoot .ib,#fcClose{min-height:44px}
+#fcSave{background:var(--amber);color:#111;border:0} #fcSave:disabled{opacity:.55}
+#fcStatus{font-size:13px;color:#ffddaa;margin:0} #fcTip{font-size:12px;color:#c1cad6;margin:5px 0 0}
+@media(min-width:760px){#fanCard{left:auto;right:18px;bottom:18px;margin:0}}
 </style>
 <link rel="stylesheet" href="../shared/brand-orange.css?v=1"><style>.f select{width:100%;min-height:40px;border-radius:7px;padding:6px;background:var(--panel2);color:var(--text);border:1px solid var(--line)}.note a{color:inherit;text-decoration:underline}</style><link rel="stylesheet" href="../shared/keyboard-fit.css"><script defer src="../shared/keyboard-fit.js"></script><link rel="stylesheet" href="plan-touch.css"><script defer src="plan-touch.js"></script></head>
 <body data-fg-plan-view="3d">
@@ -62,6 +81,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-
   <button class="ib" id="tCov" aria-pressed="true">Coverage</button>
   <button class="ib" id="tSpacing" aria-pressed="true">Spacing</button>
   <button class="ib" id="tLbl" aria-pressed="true">Numbers</button>
+  <button class="ib" id="pickFan">Fans</button>
   <button class="ib" id="tSpin" aria-pressed="true">Spin</button>
   <button class="ib" id="tFlow" aria-pressed="false" hidden>Airflow</button>
 </div>
@@ -88,6 +108,26 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-
     <p class="note">Heights and fan sizes are saved with this plan. In Top view, use the circles to spot areas outside the published coverage. Dashed lines connect nearest fans; orange lines exceed the guide spacing. Neither overlay predicts airflow around obstructions. <a href="https://vividairmovement.com/wp-content/uploads/2023/05/Z-Tech_Spec_Sheet_2.2023.pdf#page=5" target="_blank" rel="noopener">Z-Tech guide</a> · <a href="https://vividairmovement.com/wp-content/uploads/2023/05/Z-Chill_Specification_Sheets_2.2023.pdf#page=5" target="_blank" rel="noopener">Z-Chill guide</a>.</p>
   </div>
 </section>
+<dialog id="fanCard" aria-labelledby="fcTitle">
+ <form id="fcForm">
+  <header class="fcHead"><div><h2 id="fcTitle">Fan details</h2><p id="fcModel"></p></div><button class="ib" type="button" id="fcClose">Close</button></header>
+  <label id="fcPickLabel" for="fcPick">Select a fan</label><select id="fcPick"></select>
+  <div id="fcFields" hidden>
+   <dl class="fcDetails" id="fcDetails"></dl>
+   <label for="fcNotes">Field notes</label><textarea id="fcNotes" maxlength="4000" rows="2" placeholder="Add a note for this fan"></textarea>
+   <fieldset><legend>Truss center-to-center</legend>
+    <div class="fcSteel">
+     <div><label for="fcFt">Feet</label><input id="fcFt" inputmode="numeric" type="number" min="0" max="500" step="1" placeholder="ft"></div>
+     <div><label for="fcIn">Inches</label><input id="fcIn" inputmode="numeric" type="number" min="0" max="6000" step="1" placeholder="in"></div>
+     <div><label for="fcFrac">Fraction</label><select id="fcFrac"></select></div>
+    </div>
+    <label for="fcMount">Fan mount position</label><select id="fcMount"><option value="">Not set</option><option value="truss">Next to truss</option><option value="center">Centered on steel</option></select>
+   </fieldset>
+   <p id="fcTip"></p>
+   <footer class="fcFoot"><p id="fcStatus" role="status" aria-live="polite"></p><button type="submit" class="ib" id="fcSave">Save fan</button></footer>
+  </div>
+ </form>
+</dialog>
 <div id="empty"><p>Nothing to show yet. Draw the building or place fans in the 2D plan, then tap 3D again.</p></div>
 
 <script>
@@ -212,6 +252,7 @@ const M = {
 const sharedMaterials = new Set(Object.values(M));
 const world = new THREE.Group(); scene.add(world);
 const covGroup = new THREE.Group(), lblGroup = new THREE.Group(), spacingGroup = new THREE.Group();
+let fanTargets = [];
 let rotors = [], center = { x: 0, y: 0 }, span = 100;
 
 const num = (v, d) => { const n = parseFloat(v); return isFinite(n) ? n : d; };
@@ -370,7 +411,7 @@ function build() {
   visualState(); airflow=null;
   const detailed=upgraded&&!ui.top;
   world.remove(covGroup, lblGroup, spacingGroup);
-  clear(world); clear(covGroup); clear(lblGroup); clear(spacingGroup); rotors = [];
+  clear(world); clear(covGroup); clear(lblGroup); clear(spacingGroup); rotors = []; fanTargets=[];
   world.add(covGroup, lblGroup, spacingGroup);
   const ceil = H.ceil, bladeY = Math.max(1, ceil - H.drop);
   const walls = P.walls || [], fans = fanList();
@@ -498,7 +539,7 @@ function build() {
         if(lead){const edge=new THREE.Mesh(lead,M.orange);edge.position.set(-THREE.MathUtils.clamp(a.dia*.028,.35,.62)*.43,.012,(a.dia/2+Math.max(.5,a.dia*.045))*.5);pitch.add(edge);}
         rotor.add(arm);
       }
-      world.add(rotor); rotors.push(rotor);
+      rotor.userData.cardFan=a.f;world.add(rotor); rotors.push(rotor);
       if(a.cover.radius){
         const cr=a.cover.radius;
         const cov=new THREE.Mesh(new THREE.CircleGeometry(cr,64),M.cov);cov.rotation.x=-Math.PI/2;cov.position.set(x,overlayY,z);cov.renderOrder=layer.fill;covGroup.add(cov);
@@ -510,6 +551,7 @@ function build() {
     }
     const t = tag(a.label || '?', a.remove ? '#EF4444' : a.color);
     t.position.set(x, bladeY + 2.15, z); lblGroup.add(t);
+    fanTargets.push({a,hub:new THREE.Vector3(x,bladeY,z),tag:t.position});
   });
   if(detailed&&flowOn)installAirflow(fans,bladeY);
   const links=placementLinks(fans);
@@ -656,6 +698,106 @@ $('fold').addEventListener('click', () => {
 });
 if (innerWidth < 700) { $('panel').classList.add('closed'); $('fold').setAttribute('aria-expanded', 'false'); }
 
+const card=$('fanCard'),controlsEl=renderer.domElement;
+let cardFan=null,pendingFan=null,editSeq=0,ackTimer=0;
+const demoEdits=Object.create(null);
+const fracLabel=n=>{if(!n)return '0';let d=16;while(n%2===0){n/=2;d/=2;}return n+'/'+d;};
+$('fcFrac').replaceChildren(...Array.from({length:16},(_,i)=>new Option(fracLabel(i),i)));
+function showFan(f,fromPicker=false){
+ if(!P||pendingFan)return;
+ const list=P.fans||[];
+ if(!list.length)return;
+ $('fcPick').replaceChildren(new Option('Choose one',''),...list.map((f,i)=>new Option((f.label?'#'+f.label+' · ':'')+(P.brands?.[f.brand]?.name||'Fan'),String(i))));
+ cardFan=f||null;
+ $('fcPick').value=f?String(list.indexOf(f)):'';
+ $('fcPick').hidden=$('fcPickLabel').hidden=!fromPicker;
+ $('fcFields').hidden=!f;
+ $('fcTitle').textContent=f&&f.label?'Fan #'+f.label:'Fan details';
+ $('fcModel').textContent=f?(P.brands?.[f.brand]?.name||'Model not set'):'';
+ if(f){
+  const dia=coverageDia(f.dia);
+  $('fcDetails').replaceChildren(...[
+   ['Diameter',Number.isFinite(dia)?dia+' ft':'Not set'],
+   ['Status',f.status||'Not set'],
+   ['Voltage',f.volt||'Not set'],
+   ...(f.control?[['Control',f.control]]:[]),
+   ...(f.chain?[['Chain',f.chain]]:[]),
+   ...(f.fa?[['Fire alarm',f.fa]]:[])
+  ].map(([label,val])=>{const div=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=val;div.append(dt,dd);return div;}));
+  const steel=f.steel||{}, n=Number.isInteger(steel.truss)&&steel.truss>0?steel.truss:0;
+  $('fcNotes').value=f.notes||'';
+  $('fcFt').value=n&&steel.unit==='ft'?String(Math.floor(n/192)):'';
+  $('fcIn').value=n?String(steel.unit==='ft'?Math.floor(n/16)%12:Math.floor(n/16)):'';
+  $('fcFrac').value=String(n%16);
+  $('fcMount').value=steel.mount||'';
+  const locked=!!P.readOnly||(!demo&&!P.storeJobId);
+  for(const id of ['fcNotes','fcFt','fcIn','fcFrac','fcMount','fcSave'])$(id).disabled=locked;
+  $('fcTip').textContent=demo?'Sample plan. Edits stay in this preview.':P.readOnly?'This shared plan is read-only.':locked?'Select a saved job in 2D to edit this fan.':'Saves to this fan in 2D and the Steel Punch List.';
+  $('fcStatus').textContent='';
+ }
+ if(!card.open){card.showModal(); (fromPicker?$('fcPick'):$('fcClose')).focus();}
+}
+function finishFanSave(ok){
+ const p=pendingFan;pendingFan=null;clearTimeout(ackTimer);
+ $('fcClose').disabled=$('fcSave').disabled=$('fcPick').disabled=false;
+ if(ok&&p){FG3DFanCard.apply(p.f,p.edit);$('fcStatus').textContent=demo?'Saved in preview':'Saved to this plan';}
+ else $('fcStatus').textContent='Could not save. Check that this job is still open and try again.';
+}
+$('pickFan').addEventListener('click',()=>showFan(null,true));
+$('fcPick').addEventListener('change',e=>showFan(e.target.value===''?null:P?.fans?.[Number(e.target.value)],true));
+$('fcClose').addEventListener('click',()=>{if(!pendingFan)card.close();});
+card.addEventListener('cancel',e=>{if(pendingFan)e.preventDefault();});
+$('fcForm').addEventListener('submit',e=>{
+ e.preventDefault();if(!cardFan||pendingFan||P.readOnly||(!demo&&!P.storeJobId))return;
+ const ft=$('fcFt').value,n=Number(ft)*192+Number($('fcIn').value)*16+Number($('fcFrac').value);
+ const edit=FG3DFanCard.clean({notes:$('fcNotes').value,steel:{truss:n||null,unit:ft!==''?'ft':'in',mount:$('fcMount').value}});
+ if(!edit){$('fcStatus').textContent='Use whole feet and inches, then select a fraction (max 500 ft).';return;}
+ pendingFan={request:++editSeq,f:cardFan,edit};
+ if(demo){
+  demoEdits[cardFan.id]=edit;
+  try{localStorage.setItem('fg3d-sample-notes',JSON.stringify(demoEdits));}catch{}
+  finishFanSave(true);
+ }else if(parentWin){
+  $('fcClose').disabled=$('fcSave').disabled=$('fcPick').disabled=true;
+  $('fcStatus').textContent='Saving…';
+  send({type:'fg3d-fan-edit',request:pendingFan.request,id:cardFan.id,job:P.job,planId:P.planId,storeJobId:P.storeJobId,edit});
+  ackTimer=setTimeout(()=>finishFanSave(false),4000);
+ }else finishFanSave(FG3DFanCard.save(window.FGTStore,P,cardFan.id,edit));
+});
+// A pinch or orbit is not a fan tap. A screen-space hit target makes small
+// hubs and visible number labels usable without blocking canvas gestures.
+const fingers=new Set();let tap=null;
+controlsEl.addEventListener('pointerdown',e=>{
+ fingers.add(e.pointerId);
+ tap=fingers.size===1&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now()}:null;
+});
+controlsEl.addEventListener('pointermove',e=>{if(tap?.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>9)tap=null;});
+for(const type of ['pointercancel','lostpointercapture'])controlsEl.addEventListener(type,e=>{fingers.delete(e.pointerId);if(tap?.id===e.pointerId)tap=null;});
+controlsEl.addEventListener('pointerup',e=>{
+ fingers.delete(e.pointerId);
+ const start=tap;tap=null;
+ if(start?.id!==e.pointerId||fingers.size||performance.now()-start.t>470||Math.hypot(e.clientX-start.x,e.clientY-start.y)>9)return;
+ const rect=controlsEl.getBoundingClientRect(), mouse=new THREE.Vector2(
+  (e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);
+ camera.updateMatrixWorld();
+ const proj=new THREE.Vector3(), nd=ui.lbl?27:21;
+ let best=null,score=Infinity,depth=Infinity;
+ for(const t of fanTargets){
+  for(const [p, offset] of [[t.hub,0],...(ui.lbl?[[t.tag,14]]:[])]){
+   proj.copy(p).project(camera);if(proj.z>1||proj.z<0)continue;
+   const d=Math.hypot((proj.x-mouse.x)*rect.width*.5,(proj.y-mouse.y)*rect.height*.5+offset);
+   if(d<=nd&&(d<score-.3||Math.abs(d-score)<=.3&&proj.z<depth)){best=t.a.f;score=d;depth=proj.z;}
+  }
+ }
+ if(!best&&rotors.length){
+  const ray=new THREE.Raycaster();ray.setFromCamera(mouse,camera);
+  const match=ray.intersectObjects(rotors,true)[0];
+  let node=match?.object;while(node&&!node.userData.cardFan)node=node.parent;
+  best=node?.userData.cardFan||null;
+ }
+ if(best)showFan(best);
+},true);
+
 /* ----- plan in ----- */
 function loadPlan(plan) {
   P=plan||{};sizeEdits=new Map();
@@ -674,8 +816,10 @@ function loadPlan(plan) {
   fillInputs(); build(); frame();
 }
 addEventListener('message', e => {
-  if (e.origin !== location.origin || !e.data || e.data.type !== 'fg3d-load') return;
-  loadPlan(e.data.plan);
+  if (!parentWin||e.source!==parentWin||e.origin!==location.origin||!e.data) return;
+  if(e.data.type==='fg3d-load')loadPlan(e.data.plan);
+  if(e.data.type==='fg3d-fan-saved'&&pendingFan?.request===e.data.request)finishFanSave(e.data.ok===true);
+
 });
 
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); sizeLabels(); }
@@ -691,15 +835,17 @@ window.fg3dStarted = true;
 if (parentWin) send({ type: 'fg3d-ready' });
 else {
   let plan = null;
-  try { plan = JSON.parse(sessionStorage.getItem('fg3d-plan') || 'null'); } catch (e) {}
+  if(!demo) try { plan = JSON.parse(sessionStorage.getItem('fg3d-plan') || 'null'); } catch (e) {}
   if(demo){
     // Synthetic plan; does not load customer records or write demo edits.
     loadPlan({job:'Warehouse comparison',planId:'visual-sample',h3d:{ceil:34,drop:7,rack:15},
       walls:[{x1:0,y1:0,x2:210,y2:0},{x1:210,y1:0,x2:210,y2:130},{x1:210,y1:130,x2:0,y2:130},{x1:0,y1:130,x2:0,y2:0}],
       columns:[{x:0,y:0},{x:210,y:0},{x:0,y:65},{x:210,y:65},{x:0,y:130},{x:210,y:130}],
       brands:[{name:'Z-Tech',color:'#ff771e'},{name:'Z-Chill',color:'#59b9e8'}],
-      fans:[{id:'tech',x:62,y:64,label:'1',dia:'24',brand:0},{id:'chill',x:148,y:64,label:'2',dia:'24',brand:1}],
+      fans:[{id:'tech',x:62,y:64,label:'1',dia:'24',brand:0,status:'Install',volt:'480V',notes:'Verify truss span before cutting steel.',steel:{truss:1192,unit:'ft',mount:'truss'}},{id:'chill',x:148,y:64,label:'2',dia:'24',brand:1,status:'Install',volt:'480V'}],
       racking:[{x:15,y:14,w:182,h:24,fill:'rack',depth:7,aisle:6},{x:15,y:99,w:182,h:22,fill:'rack',depth:7,aisle:6}]});
+    try{Object.assign(demoEdits,JSON.parse(localStorage.getItem('fg3d-sample-notes')||'{}'));}catch{}
+    for(const f of P.fans)FG3DFanCard.apply(f,demoEdits[f.id]);
     ui.cov=false;$('tCov').setAttribute('aria-pressed','false');covGroup.visible=false;
   }else if (plan) loadPlan(plan); else window.fg3dFail('no plan was handed over. Go back and tap 3D again.');
 }
