@@ -699,7 +699,7 @@ $('fold').addEventListener('click', () => {
 if (innerWidth < 700) { $('panel').classList.add('closed'); $('fold').setAttribute('aria-expanded', 'false'); }
 
 const card=$('fanCard'),controlsEl=renderer.domElement;
-let cardFan=null,pendingFan=null,editSeq=0,ackTimer=0;
+let cardFan=null,savedFanFields=null,pendingFan=null,editSeq=0,ackTimer=0;
 const demoEdits=Object.create(null);
 const fracLabel=n=>{if(!n)return '0';let d=16;while(n%2===0){n/=2;d/=2;}return n+'/'+d;};
 $('fcFrac').replaceChildren(...Array.from({length:16},(_,i)=>new Option(fracLabel(i),i)));
@@ -709,6 +709,7 @@ function showFan(f,fromPicker=false){
  if(!list.length)return;
  $('fcPick').replaceChildren(new Option('Choose one',''),...list.map((f,i)=>new Option((f.label?'#'+f.label+' · ':'')+(P.brands?.[f.brand]?.name||'Fan'),String(i))));
  cardFan=f||null;
+ savedFanFields=f&&!demo&&!parentWin?FG3DFanCard.readSaved(window.FGTStore,P,f.id):null;
  $('fcPick').value=f?String(list.indexOf(f)):'';
  $('fcPick').hidden=$('fcPickLabel').hidden=!fromPicker;
  $('fcFields').hidden=!f;
@@ -724,15 +725,16 @@ function showFan(f,fromPicker=false){
    ...(f.chain?[['Chain',f.chain]]:[]),
    ...(f.fa?[['Fire alarm',f.fa]]:[])
   ].map(([label,val])=>{const div=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=val;div.append(dt,dd);return div;}));
-  const steel=f.steel||{}, n=Number.isInteger(steel.truss)&&steel.truss>0?steel.truss:0;
-  $('fcNotes').value=f.notes||'';
+  const fields=!demo&&!parentWin?(savedFanFields||{}):f;
+  const steel=fields.steel||{}, n=Number.isInteger(steel.truss)&&steel.truss>0?steel.truss:0;
+  $('fcNotes').value=fields.notes||'';
   $('fcFt').value=n&&steel.unit==='ft'?String(Math.floor(n/192)):'';
   $('fcIn').value=n?String(steel.unit==='ft'?Math.floor(n/16)%12:Math.floor(n/16)):'';
   $('fcFrac').value=String(n%16);
   $('fcMount').value=steel.mount||'';
-  const locked=!!P.readOnly||(!demo&&!P.storeJobId);
+  const locked=!!P.readOnly||(!demo&&(!P.storeJobId||!parentWin&&!savedFanFields));
   for(const id of ['fcNotes','fcFt','fcIn','fcFrac','fcMount','fcSave'])$(id).disabled=locked;
-  $('fcTip').textContent=demo?'Sample plan. Edits stay in this preview.':P.readOnly?'This shared plan is read-only.':locked?'Select a saved job in 2D to edit this fan.':'Saves to this fan in 2D and the Steel Punch List.';
+  $('fcTip').textContent=demo?'Sample plan. Edits stay in this preview.':P.readOnly?'This shared plan is read-only.':locked?'Reopen this job in 2D before editing this fan.':'Saves to this fan in 2D and the Steel Punch List.';
   $('fcStatus').textContent='';
  }
  if(!card.open){card.showModal(); (fromPicker?$('fcPick'):$('fcClose')).focus();}
@@ -740,15 +742,15 @@ function showFan(f,fromPicker=false){
 function finishFanSave(ok){
  const p=pendingFan;pendingFan=null;clearTimeout(ackTimer);
  $('fcClose').disabled=$('fcSave').disabled=$('fcPick').disabled=false;
- if(ok&&p){FG3DFanCard.apply(p.f,p.edit);$('fcStatus').textContent=demo?'Saved in preview':'Saved to this plan';}
- else $('fcStatus').textContent='Could not save. Check that this job is still open and try again.';
+ if(ok&&p){if(!demo&&!parentWin)savedFanFields=p.edit;FG3DFanCard.apply(p.f,p.edit);$('fcStatus').textContent=demo?'Saved in preview':'Saved to this plan';}
+ else $('fcStatus').textContent='Could not save. Reopen this card to check for updated fields.';
 }
 $('pickFan').addEventListener('click',()=>showFan(null,true));
 $('fcPick').addEventListener('change',e=>showFan(e.target.value===''?null:P?.fans?.[Number(e.target.value)],true));
 $('fcClose').addEventListener('click',()=>{if(!pendingFan)card.close();});
 card.addEventListener('cancel',e=>{if(pendingFan)e.preventDefault();});
 $('fcForm').addEventListener('submit',e=>{
- e.preventDefault();if(!cardFan||pendingFan||P.readOnly||(!demo&&!P.storeJobId))return;
+ e.preventDefault();if(!cardFan||pendingFan||P.readOnly||(!demo&&(!P.storeJobId||!parentWin&&!savedFanFields)))return;
  const ft=$('fcFt').value,n=Number(ft)*192+Number($('fcIn').value)*16+Number($('fcFrac').value);
  const edit=FG3DFanCard.clean({notes:$('fcNotes').value,steel:{truss:n||null,unit:ft!==''?'ft':'in',mount:$('fcMount').value}});
  if(!edit){$('fcStatus').textContent='Use whole feet and inches, then select a fraction (max 500 ft).';return;}
@@ -762,7 +764,7 @@ $('fcForm').addEventListener('submit',e=>{
   $('fcStatus').textContent='Saving…';
   send({type:'fg3d-fan-edit',request:pendingFan.request,id:cardFan.id,job:P.job,planId:P.planId,storeJobId:P.storeJobId,edit});
   ackTimer=setTimeout(()=>finishFanSave(false),4000);
- }else finishFanSave(FG3DFanCard.save(window.FGTStore,P,cardFan.id,edit));
+ }else finishFanSave(FG3DFanCard.save(window.FGTStore,P,cardFan.id,edit,savedFanFields));
 });
 // A pinch or orbit is not a fan tap. A screen-space hit target makes small
 // hubs and visible number labels usable without blocking canvas gestures.

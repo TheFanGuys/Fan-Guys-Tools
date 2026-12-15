@@ -17,3 +17,19 @@ for(const truss of [-1,0,96001,1.5])assert.equal(kit.clean({...edit,steel:{...ed
 assert.equal(kit.save(store,plan,'a',{notes:'',steel:{truss:null,unit:'in',mount:''}}),true);
 assert.equal(JSON.parse(json).jobs.Shop.fans[0].steel.truss,null);
 console.log('3D fan edits: shared schema, scoped storage, read-only, validation, clearing and save failure passed.');
+
+const staleSnapshot={notes:'Old note',steel:{truss:1152,unit:'ft',mount:'truss'}};
+const fresh=kit.readSaved(store,plan,'a');
+assert.deepEqual(fresh,{notes:'',steel:{truss:null,unit:'in',mount:''}});
+assert.equal(kit.save(store,plan,'a',staleSnapshot,fresh),true);
+assert.equal(kit.save(store,plan,'a',edit,staleSnapshot),true);
+assert.deepEqual(kit.readSaved(store,plan,'a'),edit,'direct 3D reload reads durable fields, not the launch snapshot');
+assert.equal(kit.save(store,plan,'a',staleSnapshot,staleSnapshot),false,'reject saving stale fields after an external edit');
+assert.deepEqual(kit.readSaved(store,plan,'a'),edit);
+assert.deepEqual(kit.readSaved(store,plan,'b'),{notes:'Keep',steel:{truss:null,unit:'in',mount:''}});
+for(const bad of [{...plan,readOnly:true},{...plan,storeJobId:'other'},{...plan,planId:'Other'},{...plan,job:'Other',planId:'Other'}])
+ assert.equal(kit.readSaved(store,bad,'a'),null);
+assert.equal(kit.readSaved(store,plan,'missing'),null);
+assert.equal(kit.readSaved({...store,getItem:()=>'{invalid'},plan,'a'),null);
+assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname,'../layout/3d.html'),'utf8'),/readSaved\(window\.FGTStore,P,f\.id\)/);
+console.log('3D direct reload: latest notes and steel, conflict rejection, other fan unchanged.');
