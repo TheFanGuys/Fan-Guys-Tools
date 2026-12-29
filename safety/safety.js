@@ -93,7 +93,8 @@ function form(type){
    let blob=makePDF(caption,lines,ink)
    let file=$('file')?.files[0]
    if(file&&(!['image/jpeg','image/png','application/pdf'].includes(file.type)||file.size>12*1024*1024))throw Error('Choose a JPEG, PNG or PDF up to 12 MB.')
-   let id=await safety.add({type:caption,job:training?'company':job.id,title:o.job||o.course,day:o.day,note,expiry:o.expiry,blob,filename:caption.replaceAll(' ','-')+'-'+o.day+'.pdf',file})
+   const machine=type==='inspect'?{equipment:o.equipment,unit:o.unit,operator:o.operator,result:test}:undefined
+   let id=await safety.add({machine,type:caption,job:training?'company':job.id,title:o.job||o.course,day:o.day,note,expiry:o.expiry,blob,filename:caption.replaceAll(' ','-')+'-'+o.day+'.pdf',file})
    go(training?'cards':'history');await openRecord(id)
   }catch(err){$('err').textContent=err.message;$('submit').disabled=false}
  }
