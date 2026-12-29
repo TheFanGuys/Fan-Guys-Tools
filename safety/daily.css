@@ -1,0 +1,20 @@
+body.daily{background:var(--ws-bg);color:var(--ws-text);font-family:'Field Sans',Arial,sans-serif}
+.daily header{padding-top:env(safe-area-inset-top);background:linear-gradient(90deg,#101a16,#101a16a8),url('../review-style/field-art/elevated-install.webp') center 47%/cover;border-top:0;border-bottom:1px solid var(--ws-line)}
+.daily header b{font:700 11px monospace;letter-spacing:1.15px;color:#ffb65e}
+.daily h1{font-size:30px;margin:3px 0 0;letter-spacing:-.04em}
+.daily h2{font-weight:800;letter-spacing:-.03em}
+.daily :is(.card,details,.task,dialog,footer){background:var(--ws-panel);border-color:var(--ws-line);border-radius:10px}
+.daily footer{border-top:1px solid var(--ws-line);border-radius:0}
+.daily :is(input,select,textarea,button,.btn){background:var(--ws-raised);border-color:var(--ws-line);accent-color:var(--ws-accent);font-family:inherit}
+.daily :is(input,select,textarea){font-size:16px;max-width:100%}
+.daily :is(.hint,small,h3,#status){color:var(--ws-muted)}
+.daily :is(.warn,.task.on,.dark){background:var(--ws-soft);border-color:var(--ws-accent);color:var(--ws-text)}
+.daily :is(.num,a,.task b,.task button,summary){color:var(--ws-accent)}
+.daily .task button{background:transparent}
+.daily .primary{background:var(--fg-brand-orange);border-color:transparent;color:#151915;font-weight:800}
+.daily :is(dialog,article){border-color:var(--ws-line)}
+.daily canvas{background:white}
+.daily label{overflow-wrap:anywhere}
+.daily #out{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.daily #out>*{flex:auto;text-align:center}
+.daily header>div,.daily main,.daily footer>div{max-width:840px}

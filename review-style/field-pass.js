@@ -1,6 +1,6 @@
 /* Presentation helpers; no job storage or calculator edits. */
 (function(){
- const ids={survey:'survey',estimate:'estimate',layout:'layout',materials:'materials',tech:'tech'};
+ const ids={survey:'survey',estimate:'estimate',layout:'layout',materials:'materials',tech:'tech',safety:'safety'};
  const addNav=()=>{
    for(const a of document.querySelectorAll('.workspace-nav>a')){
      let pathname;try{pathname=new URL(a.href).pathname}catch{continue}

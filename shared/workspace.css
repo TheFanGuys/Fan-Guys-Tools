@@ -27,3 +27,8 @@ body[data-tool=layout] .cbtn,body[data-tool=layout] .iconbtn{min-height:44px}bod
 .workspace-project-gate div{display:grid;gap:8px}
 .workspace-project-gate a{display:block;min-height:44px;padding:11px;border:1px solid var(--ws-line);border-radius:6px;color:inherit;text-decoration:none}
 .workspace-project-gate a:first-child{color:#1c120b;background:#f7ab61;font-weight:800}
+
+@media screen and (max-width:760px){
+ body .workspace-nav:has(>a:nth-child(6)){gap:0;padding-inline:4px}
+ body .workspace-nav:has(>a:nth-child(6))>a{min-width:0;flex:1;text-align:center;padding-inline:0;font-size:clamp(10px,2.75vw,12px)}
+}
