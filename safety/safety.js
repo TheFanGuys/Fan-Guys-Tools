@@ -43,7 +43,7 @@ function project(){
 }
 window.addEventListener('safety-projects',project)
 function program(){
- screen('Safety Program','Fan Guys LLC · Draft 0.3 · December 29, 2026')
+ screen('Safety Program','Fan Guys LLC · Effective June 20, 2024 · Revision approved December 29, 2026')
  main.insertAdjacentHTML('beforeend','<div class="actions"><a href="program.pdf" target="_blank">Open PDF</a>'+link('send','Share PDF','orange')+'</div>'+sections.map(([name,paras],i)=>'<details><summary>'+(i+1)+'. '+safe(name.charAt(0)+name.slice(1).toLowerCase())+'</summary>'+paras.map(([h,s])=>h?'<h3>'+safe(s)+'</h3>':'<p>'+safe(s)+'</p>').join('')+'</details>').join(''))
 }
 const checks={
